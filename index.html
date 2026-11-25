@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Inuyasha: Crónicas de la Perla de Shikon</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- HUD Principal -->
+    <div id="hud" class="hidden">
+      <!-- Panel Superior Izquierdo: Estado Survival Horror + Vínculo + Shikon + Evolución -->
+      <div class="hud-top-left">
+        <!-- Monitor ECG estilo Survival Horror -->
+        <div class="hud-card ecg-card" id="ecg-card" data-state="fine">
+          <div class="ecg-header">
+            <span class="ecg-label">ESTADO VITAL</span>
+            <span id="health-status-text" class="status-badge fine">ÓPTIMO</span>
+          </div>
+          <div class="ecg-body">
+            <canvas id="ecg-canvas" width="160" height="44"></canvas>
+            <div class="hp-numeric">
+              <span id="health-hp-text">120 / 120</span>
+              <span class="hp-sub">INUYASHA &amp; KAGOME</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra de Vínculo Romántico, Perla de Shikon y Rango -->
+        <div class="hud-card stats-card">
+          <div class="stat-row">
+            <div class="stat-head">
+              <span class="stat-title heart-title">♥ VÍNCULO ROMÁNTICO</span>
+              <span id="bond-pct" class="stat-value">0%</span>
+            </div>
+            <div class="progress-track bond-track">
+              <div id="bond-fill" class="progress-fill bond-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="stat-row">
+            <div class="stat-head">
+              <span class="stat-title shikon-title">◈ PERLA DE SHIKON</span>
+              <span id="shikon-count" class="stat-value">0 / 10</span>
+            </div>
+            <div id="shikon-gems" class="shikon-gems" aria-label="Fragmentos de Shikon"></div>
+          </div>
+
+          <div class="gear-row">
+            <span id="gear-level" class="gear-badge">Nv. 1</span>
+            <span id="gear-desc" class="gear-desc">Tessaiga Oxidada · Seifuku Clásico</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Centro Superior: Bioma y Jefe -->
+      <div class="hud-top-center">
+        <div id="biome-badge" class="biome-badge">
+          <span id="biome-level-tag" class="biome-tag">ACTO I / X</span>
+          <span id="biome-name" class="biome-name">Bosque de Cedros y Río de la Luna Carmesí</span>
+          <span id="weather-tag" class="weather-tag storm">⚡ Tormenta Yokai</span>
+        </div>
+
+        <div id="boss-hud" class="boss-hud hidden">
+          <div class="boss-header">
+            <span id="boss-name" class="boss-name">Mujer Ciempiés</span>
+            <span id="boss-phase" class="boss-phase">YOKAI GUARDIÁN</span>
+          </div>
+          <div class="boss-track">
+            <div id="boss-hp-fill" class="boss-hp-fill" style="width: 100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Superior Derecho: Botones Pausa y Audio -->
+      <div class="hud-top-right">
+        <button id="btn-pause" class="hud-btn" type="button" title="Pausar o Reanudar (P)">
+          <span class="btn-icon">❚❚</span>
+          <span class="btn-text">Pausar <kbd>P</kbd></span>
+        </button>
+        <button id="btn-audio" class="hud-btn active" type="button" title="Activar o Silenciar Audio">
+          <span class="btn-icon" id="audio-icon">🔊</span>
+          <span class="btn-text" id="audio-label">Audio ON</span>
+        </button>
+      </div>
+
+      <!-- Diálogo Romántico / Narrativo -->
+      <div id="dialogue-box" class="dialogue-box hidden">
+        <div class="dialogue-portrait" id="dialogue-portrait">♥</div>
+        <div class="dialogue-content">
+          <div id="dialogue-speaker" class="dialogue-speaker">Kagome</div>
+          <div id="dialogue-text" class="dialogue-text">¡Cuidado, Inuyasha! Siento un fragmento cerca...</div>
+        </div>
+      </div>
+
+      <!-- Banner Dramático de Escenario / Purificación -->
+      <div id="level-banner" class="level-banner hidden">
+        <div id="banner-kicker" class="banner-kicker">NIVEL 1</div>
+        <div id="banner-title" class="banner-title">Bosque de Cedros</div>
+        <div id="banner-sub" class="banner-sub">Derrota al guardián y purifica la Perla</div>
+      </div>
+
+      <!-- Barra Inferior: Habilidades y Aliados -->
+      <div id="ally-bar" class="ally-bar">
+        <div id="slot-ultimate" class="ability-slot ult-slot" title="Ataque Definitivo Romántico (Tecla X)">
+          <div class="slot-key">X</div>
+          <div class="slot-info">
+            <span class="slot-name">Luna Carmesí</span>
+            <span id="ult-cd" class="slot-status">Cargando ♥</span>
+          </div>
+          <div id="ult-overlay" class="cd-overlay" style="height: 100%"></div>
+        </div>
+
+        <div id="slot-miroku" class="ability-slot ally-slot" title="Invocar a Miroku - Kazaana (Tecla 1)">
+          <div class="slot-key">1</div>
+          <div class="slot-info">
+            <span class="slot-name">Miroku</span>
+            <span id="cd-1" class="slot-status">Listo</span>
+          </div>
+          <div id="ov-1" class="cd-overlay" style="height: 0%"></div>
+        </div>
+
+        <div id="slot-sango" class="ability-slot ally-slot" title="Invocar a Sango - Hiraikotsu (Tecla 2)">
+          <div class="slot-key">2</div>
+          <div class="slot-info">
+            <span class="slot-name">Sango</span>
+            <span id="cd-2" class="slot-status">Listo</span>
+          </div>
+          <div id="ov-2" class="cd-overlay" style="height: 0%"></div>
+        </div>
+
+        <div id="slot-sesshomaru" class="ability-slot ally-slot" title="Invocar a Sesshomaru (Tecla 3)">
+          <div class="slot-key">3</div>
+          <div class="slot-info">
+            <span class="slot-name">Sesshomaru</span>
+            <span id="cd-3" class="slot-status">Listo</span>
+          </div>
+          <div id="ov-3" class="cd-overlay" style="height: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pantalla de Título -->
+    <div id="title-screen" class="overlay-screen">
+      <div class="modal-card title-card">
+        <div class="shikon-emblem">◈</div>
+        <p class="subtitle-kicker">SURVIVAL HORROR · FANTASÍA OSCURA FEUDAL 2.5D</p>
+        <h1 class="game-title">INUYASHA</h1>
+        <h2 class="game-subtitle">Crónicas de la Perla de Shikon</h2>
+        <p class="lore-copy">
+          Diez fragmentos corruptos desatan tormentas yokai en el Japón feudal. Lucha junto a
+          <strong>Kagome</strong> y <strong>Shippo</strong> entre la niebla gótica, evoluciona a
+          <em>Tessaiga</em> y sus vestiduras del Nv. 1 al Nv. 10, fortalece su vínculo romántico y purifica cada bioma hasta enfrentar a Naraku.
+        </p>
+
+        <div class="controls-grid">
+          <div class="ctrl-item"><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd><span>Correr</span></div>
+          <div class="ctrl-item"><kbd>W</kbd> / <kbd>Espacio</kbd><span>Salto y Doble Salto</span></div>
+          <div class="ctrl-item"><kbd>Clic Izq.</kbd><span>Corte Tessaiga al cursor</span></div>
+          <div class="ctrl-item"><kbd>X</kbd><span>Luna Carmesí (Vínculo ♥)</span></div>
+          <div class="ctrl-item"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd><span>Miroku · Sango · Sesshomaru</span></div>
+          <div class="ctrl-item"><kbd>P</kbd><span>Pausar / Reanudar</span></div>
+        </div>
+
+        <div class="title-actions">
+          <button id="btn-start" class="primary-btn" type="button">Iniciar Crónica (Nivel 1)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pantalla de Pausa -->
+    <div id="pause-screen" class="overlay-screen hidden">
+      <div class="modal-card">
+        <p class="subtitle-kicker">CRÓNICA EN SUSPENSO</p>
+        <h2 class="modal-title">Juego Pausado</h2>
+        <div class="controls-grid compact">
+          <div class="ctrl-item"><kbd>A</kbd><kbd>D</kbd><span>Mover</span></div>
+          <div class="ctrl-item"><kbd>W</kbd><kbd>Espacio</kbd><span>Doble Salto</span></div>
+          <div class="ctrl-item"><kbd>Clic Izq.</kbd><span>Tessaiga</span></div>
+          <div class="ctrl-item"><kbd>X</kbd><span>Ataque Romántico</span></div>
+          <div class="ctrl-item"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><span>Invocar Aliados</span></div>
+          <div class="ctrl-item"><kbd>P</kbd><span>Reanudar</span></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-resume" class="primary-btn" type="button">Reanudar Combate</button>
+          <button id="btn-restart-pause" class="secondary-btn" type="button">Reiniciar Campaña</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pantalla de Derrota -->
+    <div id="gameover-screen" class="overlay-screen hidden">
+      <div class="modal-card danger-card">
+        <p class="subtitle-kicker">LA OSCURIDAD CONSUME LA PERLA</p>
+        <h2 class="modal-title">Has Caído en Batalla</h2>
+        <p id="gameover-reason" class="lore-copy">El miasma yokai quebró tu guardia, pero el vínculo espiritual aún resiste.</p>
+        <div class="modal-actions">
+          <button id="btn-retry-level" class="primary-btn" type="button">Reintentar Nivel Actual</button>
+          <button id="btn-restart-all" class="secondary-btn" type="button">Volver al Nivel 1</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pantalla de Victoria -->
+    <div id="victory-screen" class="overlay-screen hidden">
+      <div class="modal-card victory-card">
+        <div class="shikon-emblem radiant">◈</div>
+        <p class="subtitle-kicker">LA PERLA DE SHIKON HA SIDO PURIFICADA</p>
+        <h2 class="modal-title">Amanecer Eterno</h2>
+        <p class="lore-copy">
+          Naraku ha desaparecido bajo el Filo Lunar Meidou y las flechas sagradas de Kagome.
+          Con los 10 fragmentos purificados, la tormenta cesa y los cerezos florecen sobre un mundo en paz.
+        </p>
+        <div id="victory-stats" class="victory-stats"></div>
+        <div class="modal-actions">
+          <button id="btn-play-again" class="primary-btn" type="button">Jugar de Nuevo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/data.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/game.js"></script>
+</body>
+</html>
