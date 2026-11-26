@@ -2,229 +2,2370 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Inuyasha: Crónicas de la Perla de Shikon</title>
-  <link rel="stylesheet" href="style.css" />
+  <!-- Viewport locked for mobile browsers & Capacitor WebView deployment -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>INUYASHA: Crónicas de la Perla de Shikon — 3D PBR Survival Action</title>
+
+  <style>
+    :root {
+      --bg: #05070c;
+      --hud-bg: rgba(10, 13, 21, 0.78);
+      --hud-border: rgba(216, 180, 114, 0.36);
+      --hp-green: #42e88a;
+      --hp-amber: #f5b942;
+      --hp-red: #ff3b56;
+      --stam-color: #38d9a9;
+      --bond-color: #ff6b9d;
+      --shikon-color: #ef78d8;
+      --accent: #5cc8ff;
+      --gold: #f5c26b;
+      --text: #f4efe6;
+      --muted: #9eb0c7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: none;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* HUD Principal */
+    #hud {
+      position: fixed;
+      inset: env(safe-area-inset-top, 8px) env(safe-area-inset-right, 12px) env(safe-area-inset-bottom, 10px) env(safe-area-inset-left, 12px);
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 6px 8px;
+    }
+
+    .vitals-panel {
+      background: var(--hud-bg);
+      border: 1px solid var(--hud-border);
+      border-radius: 10px;
+      padding: 8px 11px;
+      width: clamp(210px, 25vw, 270px);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .status-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+
+    .status-badge {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid currentColor;
+    }
+    .status-badge.fine { color: var(--hp-green); background: rgba(66, 232, 138, 0.12); }
+    .status-badge.caution { color: var(--hp-amber); background: rgba(245, 185, 66, 0.14); }
+    .status-badge.danger { color: var(--hp-red); background: rgba(255, 59, 86, 0.2); }
+
+    .gear-tag {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--gold);
+    }
+
+    .bar-row { margin-bottom: 5px; }
+    .bar-row:last-child { margin-bottom: 0; }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.08s linear;
+    }
+    .bar-fill.hp { background: linear-gradient(90deg, #b81d38, #ff4764); }
+    .bar-fill.stam { background: linear-gradient(90deg, #1ea884, var(--stam-color)); }
+    .bar-fill.bond { background: linear-gradient(90deg, #c22e63, var(--bond-color)); }
+
+    .gear-sub {
+      margin-top: 5px;
+      padding-top: 4px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 9.5px;
+      color: #e4d6be;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .shikon-val {
+      color: var(--shikon-color);
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    /* Centro: Bioma, Misión y Jefe */
+    .center-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      max-width: min(450px, 44vw);
+    }
+
+    .mission-pill {
+      background: var(--hud-bg);
+      border: 1px solid var(--hud-border);
+      border-radius: 10px;
+      padding: 6px 13px;
+      text-align: center;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      width: 100%;
+    }
+
+    .act-line {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--gold);
+      letter-spacing: 0.6px;
+    }
+
+    .biome-title {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .objective-line {
+      font-size: 10.5px;
+      color: #a9d6ff;
+      margin-top: 2px;
+      font-weight: 600;
+    }
+
+    .boss-bar-box {
+      width: 100%;
+      background: rgba(20, 8, 14, 0.85);
+      border: 1px solid rgba(255, 70, 100, 0.55);
+      border-radius: 8px;
+      padding: 5px 10px;
+    }
+
+    .boss-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #ffd6de;
+      margin-bottom: 3px;
+    }
+
+    .boss-track {
+      height: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .boss-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #8b0d24, #e32446, #ff6d7a);
+      transition: width 0.1s linear;
+    }
+
+    /* Superior Derecho */
+    .top-right-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .perf-pill {
+      background: var(--hud-bg);
+      border: 1px solid var(--hud-border);
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 10.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .hud-btn {
+      background: var(--hud-bg);
+      color: var(--text);
+      border: 1px solid rgba(92, 200, 255, 0.45);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.7px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .hud-btn.muted {
+      border-color: rgba(255, 90, 110, 0.55);
+      color: #ffb8c0;
+    }
+
+    .hud-btn:active { transform: scale(0.95); }
+
+    /* Diálogo */
+    #dialogue-toast {
+      position: fixed;
+      top: 96px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: min(500px, 84vw);
+      background: rgba(12, 9, 18, 0.88);
+      border: 1px solid rgba(255, 130, 170, 0.55);
+      border-radius: 10px;
+      padding: 7px 14px;
+      text-align: center;
+      z-index: 11;
+      pointer-events: none;
+    }
+
+    #dialogue-speaker {
+      font-size: 10px;
+      font-weight: 800;
+      color: #ff94b8;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    #dialogue-text {
+      font-size: 12px;
+      color: #fbf5ee;
+      margin-top: 2px;
+    }
+
+    /* Zonas Táctiles Duales */
+    #touch-zones {
+      position: fixed;
+      inset: 0;
+      z-index: 8;
+      pointer-events: none;
+    }
+
+    #left-touch-zone {
+      position: absolute;
+      left: 0;
+      top: 115px;
+      bottom: 0;
+      width: 48%;
+      pointer-events: auto;
+    }
+
+    #joy-base {
+      position: fixed;
+      width: 108px;
+      height: 108px;
+      margin-left: -54px;
+      margin-top: -54px;
+      border-radius: 50%;
+      border: 2px solid rgba(168, 210, 255, 0.35);
+      background: radial-gradient(circle, rgba(92, 200, 255, 0.09), rgba(10, 14, 22, 0.38));
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      pointer-events: none;
+    }
+    #joy-base.active { opacity: 1; }
+
+    #joy-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 42px;
+      height: 42px;
+      margin-left: -21px;
+      margin-top: -21px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(210, 240, 255, 0.9), rgba(76, 175, 240, 0.55));
+      box-shadow: 0 0 14px rgba(92, 200, 255, 0.55);
+    }
+
+    .action-cluster {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right, 16px));
+      bottom: max(14px, env(safe-area-inset-bottom, 14px));
+      width: 240px;
+      height: 185px;
+      pointer-events: auto;
+    }
+
+    .action-btn {
+      position: absolute;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      background: rgba(12, 16, 26, 0.76);
+      color: var(--text);
+      font-weight: 800;
+      font-size: 10px;
+      letter-spacing: 0.6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      overflow: hidden;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    }
+    .action-btn:active { transform: scale(0.92); }
+
+    .action-btn .cd-radial {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: conic-gradient(rgba(4, 6, 12, 0.8) var(--cd-deg, 0deg), transparent 0deg);
+      pointer-events: none;
+    }
+
+    .action-btn span { position: relative; z-index: 2; }
+    .action-btn small { position: relative; z-index: 2; font-size: 8.5px; color: var(--muted); }
+
+    #btn-attack {
+      right: 4px; bottom: 6px; width: 78px; height: 78px;
+      border-color: rgba(255, 90, 120, 0.72);
+      box-shadow: 0 0 20px rgba(255, 60, 100, 0.28);
+    }
+    #btn-dash {
+      right: 92px; bottom: 8px; width: 58px; height: 58px;
+      border-color: rgba(56, 217, 169, 0.6);
+    }
+    #btn-special {
+      right: 16px; bottom: 94px; width: 60px; height: 60px;
+      border-color: rgba(255, 107, 157, 0.72);
+    }
+
+    #btn-miroku { right: 158px; bottom: 16px; width: 48px; height: 48px; border-color: rgba(168, 85, 247, 0.6); }
+    #btn-sango { right: 132px; bottom: 74px; width: 48px; height: 48px; border-color: rgba(245, 185, 66, 0.6); }
+    #btn-sesshomaru { right: 82px; bottom: 120px; width: 48px; height: 48px; border-color: rgba(94, 255, 156, 0.6); }
+
+    .desktop-hint {
+      position: fixed;
+      left: 14px;
+      bottom: 10px;
+      font-size: 10px;
+      color: rgba(214, 224, 240, 0.56);
+      pointer-events: none;
+      z-index: 9;
+    }
+    @media (hover: none) and (pointer: coarse) {
+      .desktop-hint { display: none; }
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at center, rgba(14, 12, 24, 0.78), rgba(4, 5, 10, 0.94));
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 20px;
+    }
+    .hidden { display: none !important; }
+
+    .panel {
+      max-width: 460px;
+      width: 100%;
+      background: rgba(13, 15, 24, 0.94);
+      border: 1px solid rgba(231, 192, 111, 0.45);
+      border-radius: 14px;
+      padding: 24px 26px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.78);
+    }
+
+    .panel h1 { font-size: 24px; letter-spacing: 1.5px; margin-bottom: 8px; color: #fff4e8; }
+    .panel p { font-size: 13px; line-height: 1.5; color: var(--muted); margin-bottom: 18px; }
+
+    .primary-btn {
+      background: linear-gradient(135deg, #b81d38, #e63956);
+      color: #fff8f2;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.9px;
+      border: 1px solid rgba(255, 210, 160, 0.45);
+      border-radius: 9px;
+      padding: 11px 24px;
+      cursor: pointer;
+    }
+
+    #rotate-prompt {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      place-items: center;
+      background: rgba(5, 7, 12, 0.96);
+      text-align: center;
+      padding: 28px;
+    }
+
+    .rotate-box {
+      border: 1px solid rgba(216, 180, 114, 0.4);
+      border-radius: 14px;
+      padding: 22px;
+      max-width: 300px;
+    }
+
+    @media screen and (orientation: portrait) and (max-width: 900px) and (pointer: coarse) {
+      #rotate-prompt { display: grid; }
+    }
+  </style>
+
+  <!-- Three.js r164 ES Modules CDN (zero build step, Capacitor-ready) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
-  <div id="game-root">
-    <canvas id="game-canvas"></canvas>
+  <div id="viewport"></div>
 
-    <!-- HUD Principal -->
-    <div id="hud" class="hidden">
-      <!-- Panel Superior Izquierdo: Estado Survival Horror + Vínculo + Shikon + Evolución -->
-      <div class="hud-top-left">
-        <!-- Monitor ECG estilo Survival Horror -->
-        <div class="hud-card ecg-card" id="ecg-card" data-state="fine">
-          <div class="ecg-header">
-            <span class="ecg-label">ESTADO VITAL</span>
-            <span id="health-status-text" class="status-badge fine">ÓPTIMO</span>
-          </div>
-          <div class="ecg-body">
-            <canvas id="ecg-canvas" width="160" height="44"></canvas>
-            <div class="hp-numeric">
-              <span id="health-hp-text">120 / 120</span>
-              <span class="hp-sub">INUYASHA &amp; KAGOME</span>
-            </div>
-          </div>
+  <div id="hud">
+    <div class="hud-top">
+      <div class="vitals-panel">
+        <div class="status-head">
+          <span id="status-badge" class="status-badge fine">ÓPTIMO</span>
+          <span id="gear-tag" class="gear-tag">Nv. 1</span>
         </div>
-
-        <!-- Barra de Vínculo Romántico, Perla de Shikon y Rango -->
-        <div class="hud-card stats-card">
-          <div class="stat-row">
-            <div class="stat-head">
-              <span class="stat-title heart-title">♥ VÍNCULO ROMÁNTICO</span>
-              <span id="bond-pct" class="stat-value">0%</span>
-            </div>
-            <div class="progress-track bond-track">
-              <div id="bond-fill" class="progress-fill bond-fill" style="width: 0%"></div>
-            </div>
-          </div>
-
-          <div class="stat-row">
-            <div class="stat-head">
-              <span class="stat-title shikon-title">◈ PERLA DE SHIKON</span>
-              <span id="shikon-count" class="stat-value">0 / 10</span>
-            </div>
-            <div id="shikon-gems" class="shikon-gems" aria-label="Fragmentos de Shikon"></div>
-          </div>
-
-          <div class="gear-row">
-            <span id="gear-level" class="gear-badge">Nv. 1</span>
-            <span id="gear-desc" class="gear-desc">Tessaiga Oxidada · Seifuku Clásico</span>
-          </div>
+        <div class="bar-row">
+          <div class="bar-label"><span>VITALIDAD</span><span id="hp-val">120 / 120</span></div>
+          <div class="bar-track"><div id="hp-bar" class="bar-fill hp" style="width: 100%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label"><span>ENERGÍA</span><span id="stam-val">100%</span></div>
+          <div class="bar-track"><div id="stam-bar" class="bar-fill stam" style="width: 100%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label"><span style="color:#ff8fb3">♥ VÍNCULO</span><span id="bond-val">15%</span></div>
+          <div class="bar-track"><div id="bond-bar" class="bar-fill bond" style="width: 15%"></div></div>
+        </div>
+        <div class="gear-sub">
+          <span id="gear-name">Tessaiga Oxidada · Seifuku</span>
+          <span id="shikon-label" class="shikon-val">◈ 0/10</span>
         </div>
       </div>
 
-      <!-- Centro Superior: Bioma y Jefe -->
-      <div class="hud-top-center">
-        <div id="biome-badge" class="biome-badge">
-          <span id="biome-level-tag" class="biome-tag">ACTO I / X</span>
-          <span id="biome-name" class="biome-name">Bosque de Cedros y Río de la Luna Carmesí</span>
-          <span id="weather-tag" class="weather-tag storm">⚡ Tormenta Yokai</span>
-        </div>
-
-        <div id="boss-hud" class="boss-hud hidden">
-          <div class="boss-header">
-            <span id="boss-name" class="boss-name">Mujer Ciempiés</span>
-            <span id="boss-phase" class="boss-phase">YOKAI GUARDIÁN</span>
+      <div class="center-col">
+        <div class="mission-pill">
+          <div class="act-line">
+            <span id="act-tag">ACTO I / X</span>
+            <span>·</span>
+            <span id="biome-title" class="biome-title">Bosque de Cedros</span>
           </div>
-          <div class="boss-track">
-            <div id="boss-hp-fill" class="boss-hp-fill" style="width: 100%"></div>
+          <div id="objective-line" class="objective-line">Objetivo: Purifica la horda Yokai (0/4)</div>
+        </div>
+        <div id="boss-bar-box" class="boss-bar-box hidden">
+          <div class="boss-head">
+            <span id="boss-name">Mujer Ciempiés</span>
+            <span id="boss-hp-txt">100%</span>
           </div>
+          <div class="boss-track"><div id="boss-fill" class="boss-fill" style="width:100%"></div></div>
         </div>
       </div>
 
-      <!-- Superior Derecho: Botones Pausa y Audio -->
-      <div class="hud-top-right">
-        <button id="btn-pause" class="hud-btn" type="button" title="Pausar o Reanudar (P)">
-          <span class="btn-icon">❚❚</span>
-          <span class="btn-text">Pausar <kbd>P</kbd></span>
-        </button>
-        <button id="btn-audio" class="hud-btn active" type="button" title="Activar o Silenciar Audio">
-          <span class="btn-icon" id="audio-icon">🔊</span>
-          <span class="btn-text" id="audio-label">Audio ON</span>
-        </button>
-      </div>
-
-      <!-- Diálogo Romántico / Narrativo -->
-      <div id="dialogue-box" class="dialogue-box hidden">
-        <div class="dialogue-portrait" id="dialogue-portrait">♥</div>
-        <div class="dialogue-content">
-          <div id="dialogue-speaker" class="dialogue-speaker">Kagome</div>
-          <div id="dialogue-text" class="dialogue-text">¡Cuidado, Inuyasha! Siento un fragmento cerca...</div>
-        </div>
-      </div>
-
-      <!-- Banner Dramático de Escenario / Purificación -->
-      <div id="level-banner" class="level-banner hidden">
-        <div id="banner-kicker" class="banner-kicker">NIVEL 1</div>
-        <div id="banner-title" class="banner-title">Bosque de Cedros</div>
-        <div id="banner-sub" class="banner-sub">Derrota al guardián y purifica la Perla</div>
-      </div>
-
-      <!-- Barra Inferior: Habilidades y Aliados -->
-      <div id="ally-bar" class="ally-bar">
-        <div id="slot-ultimate" class="ability-slot ult-slot" title="Ataque Definitivo Romántico (Tecla X)">
-          <div class="slot-key">X</div>
-          <div class="slot-info">
-            <span class="slot-name">Luna Carmesí</span>
-            <span id="ult-cd" class="slot-status">Cargando ♥</span>
-          </div>
-          <div id="ult-overlay" class="cd-overlay" style="height: 100%"></div>
-        </div>
-
-        <div id="slot-miroku" class="ability-slot ally-slot" title="Invocar a Miroku - Kazaana (Tecla 1)">
-          <div class="slot-key">1</div>
-          <div class="slot-info">
-            <span class="slot-name">Miroku</span>
-            <span id="cd-1" class="slot-status">Listo</span>
-          </div>
-          <div id="ov-1" class="cd-overlay" style="height: 0%"></div>
-        </div>
-
-        <div id="slot-sango" class="ability-slot ally-slot" title="Invocar a Sango - Hiraikotsu (Tecla 2)">
-          <div class="slot-key">2</div>
-          <div class="slot-info">
-            <span class="slot-name">Sango</span>
-            <span id="cd-2" class="slot-status">Listo</span>
-          </div>
-          <div id="ov-2" class="cd-overlay" style="height: 0%"></div>
-        </div>
-
-        <div id="slot-sesshomaru" class="ability-slot ally-slot" title="Invocar a Sesshomaru (Tecla 3)">
-          <div class="slot-key">3</div>
-          <div class="slot-info">
-            <span class="slot-name">Sesshomaru</span>
-            <span id="cd-3" class="slot-status">Listo</span>
-          </div>
-          <div id="ov-3" class="cd-overlay" style="height: 0%"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Pantalla de Título -->
-    <div id="title-screen" class="overlay-screen">
-      <div class="modal-card title-card">
-        <div class="shikon-emblem">◈</div>
-        <p class="subtitle-kicker">SURVIVAL HORROR · FANTASÍA OSCURA FEUDAL 2.5D</p>
-        <h1 class="game-title">INUYASHA</h1>
-        <h2 class="game-subtitle">Crónicas de la Perla de Shikon</h2>
-        <p class="lore-copy">
-          Diez fragmentos corruptos desatan tormentas yokai en el Japón feudal. Lucha junto a
-          <strong>Kagome</strong> y <strong>Shippo</strong> entre la niebla gótica, evoluciona a
-          <em>Tessaiga</em> y sus vestiduras del Nv. 1 al Nv. 10, fortalece su vínculo romántico y purifica cada bioma hasta enfrentar a Naraku.
-        </p>
-
-        <div class="controls-grid">
-          <div class="ctrl-item"><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd><span>Correr</span></div>
-          <div class="ctrl-item"><kbd>W</kbd> / <kbd>Espacio</kbd><span>Salto y Doble Salto</span></div>
-          <div class="ctrl-item"><kbd>Clic Izq.</kbd><span>Corte Tessaiga al cursor</span></div>
-          <div class="ctrl-item"><kbd>X</kbd><span>Luna Carmesí (Vínculo ♥)</span></div>
-          <div class="ctrl-item"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd><span>Miroku · Sango · Sesshomaru</span></div>
-          <div class="ctrl-item"><kbd>P</kbd><span>Pausar / Reanudar</span></div>
-        </div>
-
-        <div class="title-actions">
-          <button id="btn-start" class="primary-btn" type="button">Iniciar Crónica (Nivel 1)</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Pantalla de Pausa -->
-    <div id="pause-screen" class="overlay-screen hidden">
-      <div class="modal-card">
-        <p class="subtitle-kicker">CRÓNICA EN SUSPENSO</p>
-        <h2 class="modal-title">Juego Pausado</h2>
-        <div class="controls-grid compact">
-          <div class="ctrl-item"><kbd>A</kbd><kbd>D</kbd><span>Mover</span></div>
-          <div class="ctrl-item"><kbd>W</kbd><kbd>Espacio</kbd><span>Doble Salto</span></div>
-          <div class="ctrl-item"><kbd>Clic Izq.</kbd><span>Tessaiga</span></div>
-          <div class="ctrl-item"><kbd>X</kbd><span>Ataque Romántico</span></div>
-          <div class="ctrl-item"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><span>Invocar Aliados</span></div>
-          <div class="ctrl-item"><kbd>P</kbd><span>Reanudar</span></div>
-        </div>
-        <div class="modal-actions">
-          <button id="btn-resume" class="primary-btn" type="button">Reanudar Combate</button>
-          <button id="btn-restart-pause" class="secondary-btn" type="button">Reiniciar Campaña</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Pantalla de Derrota -->
-    <div id="gameover-screen" class="overlay-screen hidden">
-      <div class="modal-card danger-card">
-        <p class="subtitle-kicker">LA OSCURIDAD CONSUME LA PERLA</p>
-        <h2 class="modal-title">Has Caído en Batalla</h2>
-        <p id="gameover-reason" class="lore-copy">El miasma yokai quebró tu guardia, pero el vínculo espiritual aún resiste.</p>
-        <div class="modal-actions">
-          <button id="btn-retry-level" class="primary-btn" type="button">Reintentar Nivel Actual</button>
-          <button id="btn-restart-all" class="secondary-btn" type="button">Volver al Nivel 1</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Pantalla de Victoria -->
-    <div id="victory-screen" class="overlay-screen hidden">
-      <div class="modal-card victory-card">
-        <div class="shikon-emblem radiant">◈</div>
-        <p class="subtitle-kicker">LA PERLA DE SHIKON HA SIDO PURIFICADA</p>
-        <h2 class="modal-title">Amanecer Eterno</h2>
-        <p class="lore-copy">
-          Naraku ha desaparecido bajo el Filo Lunar Meidou y las flechas sagradas de Kagome.
-          Con los 10 fragmentos purificados, la tormenta cesa y los cerezos florecen sobre un mundo en paz.
-        </p>
-        <div id="victory-stats" class="victory-stats"></div>
-        <div class="modal-actions">
-          <button id="btn-play-again" class="primary-btn" type="button">Jugar de Nuevo</button>
-        </div>
+      <div class="top-right-controls">
+        <div class="perf-pill" id="perf-label">60 FPS · 0 DC</div>
+        <button id="btn-audio" class="hud-btn" type="button">🔊 OST</button>
+        <button id="btn-quality" class="hud-btn" type="button">HIGH</button>
+        <button id="btn-pause" class="hud-btn" type="button">PAUSA</button>
       </div>
     </div>
   </div>
 
-  <script defer src="js/audio.js"></script>
-  <script defer src="js/data.js"></script>
-  <script defer src="js/renderer.js"></script>
-  <script defer src="js/game.js"></script>
+  <div id="dialogue-toast" class="hidden">
+    <div id="dialogue-speaker">Shippo</div>
+    <div id="dialogue-text">¡Cuidado Inuyasha! Siento el aura maligna de la Perla de Shikon.</div>
+  </div>
+
+  <div id="touch-zones">
+    <div id="left-touch-zone"></div>
+    <div id="joy-base"><div id="joy-knob"></div></div>
+
+    <div class="action-cluster">
+      <button id="btn-miroku" class="action-btn" type="button" title="Miroku: Kazaana (1)">
+        <div id="cd-1" class="cd-radial"></div><span>MIROKU</span><small>1</small>
+      </button>
+      <button id="btn-sango" class="action-btn" type="button" title="Sango: Hiraikotsu (2)">
+        <div id="cd-2" class="cd-radial"></div><span>SANGO</span><small>2</small>
+      </button>
+      <button id="btn-sesshomaru" class="action-btn" type="button" title="Sesshomaru (3)">
+        <div id="cd-3" class="cd-radial"></div><span>SESSH</span><small>3</small>
+      </button>
+      <button id="btn-special" class="action-btn" type="button" title="Luna Carmesí (X / K)">
+        <div id="cd-special" class="cd-radial"></div><span>LUNA ♥</span><small>X</small>
+      </button>
+      <button id="btn-dash" class="action-btn" type="button" title="Esquivar (Espacio)">
+        <div id="cd-dash" class="cd-radial"></div><span>DASH</span><small>SPC</small>
+      </button>
+      <button id="btn-attack" class="action-btn" type="button" title="Tessaiga (J / Clic)">
+        <div id="cd-attack" class="cd-radial"></div><span>TESSAIGA</span><small>J/CLIC</small>
+      </button>
+    </div>
+  </div>
+
+  <div class="desktop-hint">WASD/Flechas: Mover · Espacio: Dash · J/Clic: Tessaiga · X/K: Luna Carmesí · 1/2/3: Aliados · M: Música · P: Pausa</div>
+
+  <div id="modal-overlay" class="overlay hidden">
+    <div class="panel">
+      <h1 id="modal-title">CRÓNICA EN PAUSA</h1>
+      <p id="modal-body">Protege a Kagome, derrota a los 10 guardianes Yokai y purifica los fragmentos de Shikon.</p>
+      <button id="btn-modal-action" class="primary-btn" type="button">CONTINUAR</button>
+    </div>
+  </div>
+
+  <div id="rotate-prompt">
+    <div class="rotate-box">
+      <div style="font-size:34px;margin-bottom:8px;">📱</div>
+      <h2 style="font-size:15px;margin-bottom:6px;">Gira tu dispositivo</h2>
+      <p style="font-size:12px;color:#9eb0c7;">Optimizado en horizontal para controles táctiles duales.</p>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+    /**
+     * =========================================================================
+     * PARÁMETROS CONFIGURABLES: PBR, ILUMINACIÓN, 10 MUNDOS Y DIFICULTAD
+     * =========================================================================
+     */
+    const CONFIG = {
+      lighting: {
+        moonIntensity: 2.4,
+        hemiIntensity: 0.85,
+        fogDensity: 0.021,
+        shippoAuraColor: 0x4db8ff,
+        shippoAuraIntensity: 8.0,
+        shippoAuraDist: 15
+      },
+      pbr: {
+        textureSize: 512,
+        stoneRoughness: 0.84,
+        stoneMetalness: 0.08,
+        metalRoughness: 0.34,
+        metalMetalness: 0.9,
+        armorClearcoat: 0.55,
+        woodRoughness: 0.9
+      },
+      difficulty: {
+        arenaRadius: 32,
+        playerSpeed: 8.8,
+        dashSpeed: 21.5,
+        dashDuration: 0.22,
+        dashCooldown: 1.0,
+        dashStaminaCost: 24,
+        specialCooldown: 8.0,
+        specialStaminaCost: 28,
+        maxActiveEnemies: 7, // Mantiene < 60 draw calls en GPU móvil con humanos articulados
+        hitStopSeconds: 0.03 // 30ms táctil
+      }
+    };
+
+    // 10 Mundos / Biomas completos que transforman suelo, río, árboles, cristales, niebla y luces al ganar cada acto
+    const WORLDS = [
+      {
+        roman: 'I', name: 'Bosque de Cedros', boss: 'Mujer Ciempiés', bossKind: 'centipede',
+        stormSky: 0x130710, stormFog: 0x1a0b15, dawnSky: 0x3b4d7a,
+        groundCol: 0x5c686e, riverCol: 0x142238, riverEmissive: 0x050b18, foliageCol: 0x1b3324,
+        toriiCol: 0x9c1e31, crystalScale: 0.0, bossColor: 0xa63363, minKill: 4, bossHp: 210
+      },
+      {
+        roman: 'II', name: 'Aldea y Templo en Ruinas', boss: 'Yura de los Cabellos', bossKind: 'yura',
+        stormSky: 0x1d0b07, stormFog: 0x29110a, dawnSky: 0x4d5e87,
+        groundCol: 0x6b5349, riverCol: 0x2b1512, riverEmissive: 0x4a1608, foliageCol: 0x2e221d,
+        toriiCol: 0x4a251d, crystalScale: 0.0, bossColor: 0xff3e73, minKill: 4, bossHp: 265
+      },
+      {
+        roman: 'III', name: 'Garganta del Relámpago', boss: 'Hermanos Relámpago', bossKind: 'thunder',
+        stormSky: 0x061024, stormFog: 0x0d1c38, dawnSky: 0x386ca6,
+        groundCol: 0x495b75, riverCol: 0x13335e, riverEmissive: 0x1c4a8a, foliageCol: 0x1a2b3d,
+        toriiCol: 0x2e4a7d, crystalScale: 0.45, bossColor: 0xffe047, minKill: 5, bossHp: 325
+      },
+      {
+        roman: 'IV', name: 'Pantano de Telarañas', boss: 'Araña Joro', bossKind: 'spider',
+        stormSky: 0x06150d, stormFog: 0x0d2417, dawnSky: 0x42706b,
+        groundCol: 0x445c4c, riverCol: 0x112b1d, riverEmissive: 0x124a26, foliageCol: 0x1b3b24,
+        toriiCol: 0x384d3a, crystalScale: 0.0, bossColor: 0x6dff93, minKill: 5, bossHp: 385
+      },
+      {
+        roman: 'V', name: 'Caverna Cristal Violeta', boss: 'Tesso', bossKind: 'colossus',
+        stormSky: 0x120624, stormFog: 0x1c0c38, dawnSky: 0x4e5291,
+        groundCol: 0x5c4b7a, riverCol: 0x261245, riverEmissive: 0x4d1f8a, foliageCol: 0x2d1d47,
+        toriiCol: 0x5d2e8a, crystalScale: 1.0, bossColor: 0xc875ff, minKill: 5, bossHp: 450
+      },
+      {
+        roman: 'VI', name: 'Acantilados Volcánicos', boss: 'Ryukotsusei', bossKind: 'dragon',
+        stormSky: 0x210804, stormFog: 0x330d06, dawnSky: 0x4f5b85,
+        groundCol: 0x4d342f, riverCol: 0x701908, riverEmissive: 0xff4512, foliageCol: 0x2b1612,
+        toriiCol: 0x6e2016, crystalScale: 0.65, bossColor: 0xff6e2e, minKill: 6, bossHp: 520
+      },
+      {
+        roman: 'VII', name: 'Valle de los Cerezos', boss: 'Kagura', bossKind: 'wind',
+        stormSky: 0x1c081d, stormFog: 0x2b0e2d, dawnSky: 0x6285bf,
+        groundCol: 0x5e6b5b, riverCol: 0x223859, riverEmissive: 0x2b1736, foliageCol: 0xd9689a,
+        toriiCol: 0xb8274a, crystalScale: 0.0, bossColor: 0xff70c8, minKill: 6, bossHp: 590
+      },
+      {
+        roman: 'VIII', name: 'Santuario Espejo Helado', boss: 'Kanna', bossKind: 'mirror',
+        stormSky: 0x071526, stormFog: 0x102845, dawnSky: 0x5b94cc,
+        groundCol: 0x89b3cf, riverCol: 0x4fa0c7, riverEmissive: 0x2b7294, foliageCol: 0xa6d8eb,
+        toriiCol: 0x6296b5, crystalScale: 0.95, bossColor: 0x99f0ff, minKill: 6, bossHp: 660
+      },
+      {
+        roman: 'IX', name: 'Puente sobre el Abismo', boss: 'Bankotsu', bossKind: 'halberd',
+        stormSky: 0x1a0812, stormFog: 0x290e1c, dawnSky: 0x536c9c,
+        groundCol: 0x594248, riverCol: 0x120612, riverEmissive: 0x380b1e, foliageCol: 0x2b1922,
+        toriiCol: 0xc22746, crystalScale: 0.4, bossColor: 0xff3b5c, minKill: 7, bossHp: 740
+      },
+      {
+        roman: 'X', name: 'Castillo Monte Hakurei', boss: 'Naraku - Forma Final', bossKind: 'naraku',
+        stormSky: 0x090314, stormFog: 0x160729, dawnSky: 0x6692d9,
+        groundCol: 0x413252, riverCol: 0x1e0730, riverEmissive: 0x6c19b5, foliageCol: 0x211230,
+        toriiCol: 0x4c1f6e, crystalScale: 1.15, bossColor: 0xef5cff, minKill: 7, bossHp: 880
+      }
+    ];
+
+    const GEAR_LEVELS = [
+      { lv: 1,  weapon: 'Tessaiga Oxidada',   outfit: 'Seifuku',           bladeCol: 0x9fa3a8, emissive: 0x3b5266, dmg: 1.0,  miko: false },
+      { lv: 2,  weapon: 'Colmillo de Acero',  outfit: 'Seifuku Viajera',   bladeCol: 0xdce6f2, emissive: 0x4d9eff, dmg: 1.15, miko: false },
+      { lv: 3,  weapon: 'Tessaiga Templada',  outfit: 'Lazo Sagrado',      bladeCol: 0xeaf4ff, emissive: 0x62b5ff, dmg: 1.3,  miko: false },
+      { lv: 4,  weapon: 'Tessaiga Roja',      outfit: 'Manto Aprendiz',    bladeCol: 0xff4b68, emissive: 0xff1e42, dmg: 1.48, miko: false },
+      { lv: 5,  weapon: 'Tessaiga Carmesí',   outfit: 'Miko del Templo',   bladeCol: 0xff2e54, emissive: 0xff5a36, dmg: 1.66, miko: true  },
+      { lv: 6,  weapon: 'Escamas de Dragón',  outfit: 'Miko Sagrada',      bladeCol: 0x5cd6ff, emissive: 0x1b8cff, dmg: 1.86, miko: true  },
+      { lv: 7,  weapon: 'Colmillo Dracónico', outfit: 'Miko Purificadora', bladeCol: 0x8ef5ff, emissive: 0x00d9ff, dmg: 2.08, miko: true  },
+      { lv: 8,  weapon: 'Tessaiga Diamante',  outfit: 'Miko Radiante',     bladeCol: 0xdffbff, emissive: 0x7aeaff, dmg: 2.32, miko: true  },
+      { lv: 9,  weapon: 'Filo Lunar Meidou',  outfit: 'Miko Celestial',    bladeCol: 0x25133d, emissive: 0xc466ff, dmg: 2.58, miko: true  },
+      { lv: 10, weapon: 'Meidou Supremo',     outfit: 'Sacerdotisa Shikon',bladeCol: 0x160929, emissive: 0xf28fff, dmg: 2.9,  miko: true  }
+    ];
+
+    /**
+     * =========================================================================
+     * BANDA SONORA ORIGINAL LIBRE DE DERECHOS (Web Audio API: Koto, Shakuhachi & Taiko)
+     * Melodía épica feudal con reverberación convolucional y transición dinámica Tormenta -> Amanecer
+     * =========================================================================
+     */
+    class AdaptiveOST {
+      constructor() {
+        this.ctx = null;
+        this.master = null;
+        this.musicBus = null;
+        this.sfxBus = null;
+        this.reverbNode = null;
+        this.enabled = true;
+        this.started = false;
+        this.purified = false;
+        this.bossActive = false;
+        this.step = 0;
+        this.nextTime = 0;
+        this.timer = null;
+
+        // Escala In-sen / Hirajoshi oscura (D3..D5) y Escala Yo luminosa
+        this.darkNotes = [146.83, 155.56, 196.00, 220.00, 261.63, 293.66, 311.13, 392.00, 440.00, 523.25, 587.33];
+        this.dawnNotes = [146.83, 164.81, 196.00, 220.00, 246.94, 293.66, 329.63, 392.00, 440.00, 493.88, 587.33, 659.25];
+        // Motivo melódico de 32 pasos para flauta Shakuhachi
+        this.fluteDark = [5, -1, 7, 6, 5, -1, 3, -1, 4, -1, 5, 7, 8, -1, 6, -1, 9, -1, 8, 7, 6, -1, 5, -1, 3, 4, 5, -1, 1, -1, 0, -1];
+        this.fluteDawn = [5, -1, 7, 9, 10, -1, 9, -1, 7, -1, 8, 7, 6, -1, 5, -1, 5, 7, 9, 11, 10, -1, 9, -1, 7, -1, 6, 5, 5, -1, -1, -1];
+        this.kotoArp   = [0, 3, 5, 7, 5, 3, 2, 4, 0, 5, 6, 8, 5, 4, 3, 1];
+      }
+
+      unlockAndStart() {
+        if (!this.enabled) return;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = 0.78;
+          this.master.connect(this.ctx.destination);
+
+          this.musicBus = this.ctx.createGain();
+          this.musicBus.gain.value = 0.55;
+          this.sfxBus = this.ctx.createGain();
+          this.sfxBus.gain.value = 0.7;
+          this.sfxBus.connect(this.master);
+
+          // Reverb procedural de templo feudal (1.8s)
+          const len = Math.floor(this.ctx.sampleRate * 1.7);
+          const imp = this.ctx.createBuffer(2, len, this.ctx.sampleRate);
+          for (let ch = 0; ch < 2; ch++) {
+            const d = imp.getChannelData(ch);
+            for (let i = 0; i < len; i++) {
+              d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
+            }
+          }
+          this.reverbNode = this.ctx.createConvolver();
+          this.reverbNode.buffer = imp;
+          const revWet = this.ctx.createGain();
+          revWet.gain.value = 0.36;
+          this.musicBus.connect(this.master);
+          this.musicBus.connect(this.reverbNode);
+          this.reverbNode.connect(revWet);
+          revWet.connect(this.master);
+
+          this.nextTime = this.ctx.currentTime + 0.08;
+          this.timer = setInterval(() => this.tick(), 40);
+          this.started = true;
+        } else if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      toggle() {
+        this.enabled = !this.enabled;
+        if (this.enabled) this.unlockAndStart();
+        if (this.ctx && this.master) {
+          this.master.gain.setTargetAtTime(this.enabled ? 0.78 : 0.0, this.ctx.currentTime, 0.05);
+        }
+        return this.enabled;
+      }
+
+      tick() {
+        if (!this.ctx || !this.enabled || this.ctx.state !== 'running') return;
+        const stepDur = this.purified ? 0.28 : (this.bossActive ? 0.19 : 0.22);
+        while (this.nextTime < this.ctx.currentTime + 0.16) {
+          this.schedule(this.step, this.nextTime, stepDur);
+          this.nextTime += stepDur;
+          this.step = (this.step + 1) % 32;
+        }
+      }
+
+      schedule(step, t, stepDur) {
+        const scale = this.purified ? this.dawnNotes : this.darkNotes;
+        const fluteSeq = this.purified ? this.fluteDawn : this.fluteDark;
+
+        // 1. Arpegio constante de Koto
+        const kIdx = this.kotoArp[step % 16];
+        this.playKoto(scale[kIdx % scale.length], t, 0.48, this.purified ? 0.18 : 0.16);
+
+        // 2. Bajo & Taiko dinámico
+        if (step % 8 === 0) {
+          this.playPad(scale[0] * 0.5, t, stepDur * 7.5, 0.12);
+          this.playTaiko(t, this.purified ? 0.16 : 0.34, 52);
+        } else if (!this.purified && (step % 8 === 3 || step % 8 === 6 || (this.bossActive && step % 4 === 2))) {
+          this.playTaiko(t, 0.22, 66);
+        }
+
+        // 3. Percusión madera Hyoshigi sutil en batalla
+        if (!this.purified && (step % 4 === 2)) {
+          this.playWoodblock(t, 0.06);
+        }
+
+        // 4. Melodía principal Shakuhachi (atrapante y emotiva)
+        const fIdx = fluteSeq[step];
+        if (fIdx >= 0) {
+          this.playShakuhachi(scale[fIdx % scale.length], t, stepDur * 1.85, 0.16);
+        }
+      }
+
+      playKoto(freq, t, dur, vol) {
+        const osc = this.ctx.createOscillator(), osc2 = this.ctx.createOscillator();
+        const filt = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, t);
+        osc2.type = 'sawtooth'; osc2.frequency.setValueAtTime(freq * 2, t);
+        const hG = this.ctx.createGain(); hG.gain.value = 0.22;
+        filt.type = 'lowpass';
+        filt.frequency.setValueAtTime(this.purified ? 3100 : 2100, t);
+        filt.frequency.exponentialRampToValueAtTime(420, t + dur);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(filt); osc2.connect(hG); hG.connect(filt); filt.connect(g); g.connect(this.musicBus);
+        osc.start(t); osc2.start(t); osc.stop(t + dur + 0.02); osc2.stop(t + dur + 0.02);
+      }
+
+      playShakuhachi(freq, t, dur, vol) {
+        const osc = this.ctx.createOscillator(), vib = this.ctx.createOscillator(), vibG = this.ctx.createGain();
+        const filt = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * 0.96, t);
+        osc.frequency.linearRampToValueAtTime(freq, t + 0.08);
+        vib.frequency.value = 5.2; vibG.gain.value = freq * 0.012;
+        vib.connect(vibG); vibG.connect(osc.frequency);
+        filt.type = 'lowpass'; filt.frequency.value = 1800;
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.09);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(filt); filt.connect(g); g.connect(this.musicBus);
+        osc.start(t); vib.start(t); osc.stop(t + dur + 0.03); vib.stop(t + dur + 0.03);
+      }
+
+      playTaiko(t, vol, baseF) {
+        const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseF * 2.1, t);
+        osc.frequency.exponentialRampToValueAtTime(baseF * 0.65, t + 0.24);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+        osc.connect(g); g.connect(this.musicBus);
+        osc.start(t); osc.stop(t + 0.36);
+      }
+
+      playWoodblock(t, vol) {
+        const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(980, t); osc.frequency.exponentialRampToValueAtTime(640, t + 0.05);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+        osc.connect(g); g.connect(this.musicBus);
+        osc.start(t); osc.stop(t + 0.07);
+      }
+
+      playPad(freq, t, dur, vol) {
+        const osc = this.ctx.createOscillator(), filt = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(freq, t);
+        filt.type = 'lowpass'; filt.frequency.value = 240;
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.3);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(filt); filt.connect(g); g.connect(this.musicBus);
+        osc.start(t); osc.stop(t + dur + 0.04);
+      }
+
+      sfxSlash(lv) {
+        if (!this.ctx || !this.enabled) return;
+        const t = this.ctx.currentTime, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520 + lv * 35, t);
+        osc.frequency.exponentialRampToValueAtTime(160, t + 0.14);
+        g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+        osc.connect(g); g.connect(this.sfxBus); osc.start(t); osc.stop(t + 0.16);
+      }
+
+      sfxHit(heavy) {
+        if (!this.ctx || !this.enabled) return;
+        const t = this.ctx.currentTime, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = heavy ? 'sawtooth' : 'square';
+        osc.frequency.setValueAtTime(heavy ? 175 : 240, t);
+        osc.frequency.exponentialRampToValueAtTime(48, t + 0.12);
+        g.gain.setValueAtTime(heavy ? 0.22 : 0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+        osc.connect(g); g.connect(this.sfxBus); osc.start(t); osc.stop(t + 0.14);
+      }
+
+      sfxPurify() {
+        if (!this.ctx || !this.enabled) return;
+        const t = this.ctx.currentTime;
+        [293.66, 392.0, 493.88, 587.33, 783.99].forEach((f, idx) => this.playKoto(f, t + idx * 0.08, 1.2, 0.22));
+      }
+    }
+    const OST = new AdaptiveOST();
+
+    /**
+     * =========================================================================
+     * TEXTURAS PROCEDURALES PBR 512x512 + TEXTURAS DE ROSTRO HUMANO ANIME 256x256
+     * =========================================================================
+     */
+    function hash2D(x, y, seed) {
+      const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
+      return n - Math.floor(n);
+    }
+
+    function valueNoise(x, y, seed) {
+      const ix = Math.floor(x), iy = Math.floor(y);
+      const fx = x - ix, fy = y - iy;
+      const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+      const a = hash2D(ix, iy, seed), b = hash2D(ix + 1, iy, seed);
+      const c = hash2D(ix, iy + 1, seed), d = hash2D(ix + 1, iy + 1, seed);
+      return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+    }
+
+    function fbm(x, y, seed, octaves = 4) {
+      let val = 0, amp = 0.5, freq = 1;
+      for (let i = 0; i < octaves; i++) {
+        val += amp * valueNoise(x * freq, y * freq, seed + i * 17);
+        freq *= 2.02; amp *= 0.5;
+      }
+      return val;
+    }
+
+    const createdTextures = [], createdGeometries = [], createdMaterials = [];
+    const trackGeo = (g) => { createdGeometries.push(g); return g; };
+    const trackMat = (m) => { createdMaterials.push(m); return m; };
+
+    function createPBRTextureSet(kind, repeatX = 1, repeatY = 1) {
+      const size = CONFIG.pbr.textureSize, total = size * size;
+      const heightBuf = new Float32Array(total);
+      const albedoData = new Uint8ClampedArray(total * 4);
+      const roughData = new Uint8ClampedArray(total * 4);
+      const metalData = new Uint8ClampedArray(total * 4);
+      const normalData = new Uint8ClampedArray(total * 4);
+
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const u = x / size, v = y / size, idx = y * size + x, p4 = idx * 4;
+          let r = 128, g = 128, b = 128, rough = 180, metal = 0, h = 0.5;
+
+          if (kind === 'wetStone') {
+            const n1 = fbm(u * 10, v * 10, 11, 4);
+            const crack = Math.abs(fbm(u * 15, v * 15, 23, 3) - 0.5);
+            const puddle = fbm(u * 4.5, v * 4.5, 41, 3);
+            const isCrack = crack < 0.045, isWet = puddle > 0.56 || isCrack;
+            h = isCrack ? 0.12 : 0.45 + n1 * 0.45;
+            const base = isCrack ? 34 : 78 + n1 * 56;
+            r = base * 0.95; g = base * 0.97; b = base * 1.04;
+            rough = isWet ? 38 : Math.round(168 + n1 * 72);
+            metal = isWet ? 18 : 6;
+          } else if (kind === 'oxidizedMetal') {
+            const grain = fbm(u * 24, v * 6, 71, 4), rust = fbm(u * 9, v * 9, 89, 4), isRust = rust > 0.6;
+            h = 0.55 + grain * 0.25 - (isRust ? 0.15 : 0);
+            if (isRust) { r = 95 + rust * 52; g = 50 + rust * 24; b = 34; rough = 212; metal = 45; }
+            else { const st = 120 + grain * 72; r = st * 0.92; g = st * 0.97; b = st * 1.06; rough = Math.round(64 + grain * 64); metal = 235; }
+          } else if (kind === 'organicArmor') {
+            const weave = Math.sin(u * 90) * Math.cos(v * 90) * 0.12, micro = fbm(u * 16, v * 16, 107, 3);
+            h = 0.4 + weave + micro * 0.35;
+            r = 160 + micro * 45; g = 160 + micro * 45; b = 160 + micro * 45;
+            rough = Math.round(125 + micro * 55); metal = Math.round(25 + micro * 35);
+          } else {
+            const bark = fbm(u * 24, v * 5, 137, 4), moss = fbm(u * 7, v * 7, 151, 3);
+            h = 0.3 + bark * 0.65;
+            if (moss > 0.66) { r = 42; g = 74; b = 46; rough = 235; metal = 0; }
+            else { r = 64 + bark * 44; g = 44 + bark * 32; b = 34 + bark * 24; rough = Math.round(195 + bark * 55); metal = 0; }
+          }
+
+          heightBuf[idx] = h;
+          albedoData[p4] = r; albedoData[p4 + 1] = g; albedoData[p4 + 2] = b; albedoData[p4 + 3] = 255;
+          roughData[p4] = rough; roughData[p4 + 1] = rough; roughData[p4 + 2] = rough; roughData[p4 + 3] = 255;
+          metalData[p4] = metal; metalData[p4 + 1] = metal; metalData[p4 + 2] = metal; metalData[p4 + 3] = 255;
+        }
+      }
+
+      const normalStrength = kind === 'oxidizedMetal' ? 2.6 : 4.0;
+      for (let y = 0; y < size; y++) {
+        const yUp = (y - 1 + size) % size, yDn = (y + 1) % size;
+        for (let x = 0; x < size; x++) {
+          const xLt = (x - 1 + size) % size, xRt = (x + 1) % size;
+          let nx = (heightBuf[y * size + xLt] - heightBuf[y * size + xRt]) * normalStrength;
+          let ny = (heightBuf[yUp * size + x] - heightBuf[yDn * size + x]) * normalStrength;
+          let nz = 1.0; const inv = 1 / Math.hypot(nx, ny, nz);
+          const p4 = (y * size + x) * 4;
+          normalData[p4] = Math.round((nx * inv * 0.5 + 0.5) * 255);
+          normalData[p4 + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+          normalData[p4 + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
+          normalData[p4 + 3] = 255;
+        }
+      }
+
+      const makeTex = (data, isSRGB) => {
+        const c = document.createElement('canvas'); c.width = size; c.height = size;
+        c.getContext('2d').putImageData(new ImageData(data, size, size), 0, 0);
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(repeatX, repeatY);
+        tex.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        tex.anisotropy = 4; tex.needsUpdate = true; createdTextures.push(tex);
+        return tex;
+      };
+
+      return {
+        map: makeTex(albedoData, true),
+        roughnessMap: makeTex(roughData, false),
+        metalnessMap: makeTex(metalData, false),
+        normalMap: makeTex(normalData, false)
+      };
+    }
+
+    // Textura facial estilizada humana/anime para Inuyasha y Kagome (ojos expresivos, cejas, labios)
+    function createHumanFaceTexture(eyeColor, skinHex, fierce = true) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = skinHex;
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Rubor sutil en mejillas
+      ctx.fillStyle = fierce ? 'rgba(220, 110, 110, 0.14)' : 'rgba(255, 130, 150, 0.25)';
+      ctx.beginPath(); ctx.ellipse(92, 146, 16, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(164, 146, 16, 8, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Ojos detallados (centrados en frente UV U=0.5 -> X=128)
+      [104, 152].forEach((ex, idx) => {
+        const side = idx === 0 ? -1 : 1;
+        // Esclerótica
+        ctx.fillStyle = '#fbfbff';
+        ctx.beginPath(); ctx.ellipse(ex, 126, 13, 10, 0, 0, Math.PI * 2); ctx.fill();
+        // Iris
+        ctx.fillStyle = eyeColor;
+        ctx.beginPath(); ctx.arc(ex, 126, 7.5, 0, Math.PI * 2); ctx.fill();
+        // Pupila y brillo
+        ctx.fillStyle = '#120f18';
+        ctx.beginPath(); ctx.arc(ex, 126, 3.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(ex - 2.5, 123, 2.2, 0, Math.PI * 2); ctx.fill();
+        // Delineado superior y ceja
+        ctx.strokeStyle = '#18141c'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(ex, 127, 13, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(ex - 12, fierce ? 108 - side * 2 : 107);
+        ctx.lineTo(ex + 12, fierce ? 108 + side * 4 : 107);
+        ctx.stroke();
+      });
+
+      // Nariz y boca
+      ctx.strokeStyle = 'rgba(130, 75, 65, 0.55)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(128, 136); ctx.lineTo(126, 147); ctx.lineTo(130, 149); ctx.stroke();
+      ctx.strokeStyle = fierce ? '#9c4e4a' : '#d66876'; ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      if (fierce) { ctx.moveTo(118, 164); ctx.quadraticCurveTo(128, 161, 138, 164); }
+      else { ctx.moveTo(119, 162); ctx.quadraticCurveTo(128, 168, 137, 162); }
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace; createdTextures.push(tex);
+      return tex;
+    }
+
+    function createRadialMistTexture() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(128, 128, 8, 128, 128, 128);
+      grad.addColorStop(0, 'rgba(255,255,255,0.72)');
+      grad.addColorStop(0.45, 'rgba(180,210,255,0.28)');
+      grad.addColorStop(1, 'rgba(120,160,220,0)');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 256, 256);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; createdTextures.push(tex);
+      return tex;
+    }
+
+    function createProceduralEnvironment(renderer) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+      const ctx = c.getContext('2d');
+      const sky = ctx.createLinearGradient(0, 0, 0, 256);
+      sky.addColorStop(0, '#060913'); sky.addColorStop(0.48, '#1a2742'); sky.addColorStop(0.55, '#131b2b'); sky.addColorStop(1, '#05070b');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, 512, 256);
+      const moonGrad = ctx.createRadialGradient(340, 62, 4, 340, 62, 76);
+      moonGrad.addColorStop(0, 'rgba(245, 225, 255, 0.95)');
+      moonGrad.addColorStop(0.35, 'rgba(210, 140, 190, 0.35)');
+      moonGrad.addColorStop(1, 'rgba(20, 30, 60, 0)');
+      ctx.fillStyle = moonGrad; ctx.beginPath(); ctx.arc(340, 62, 76, 0, Math.PI * 2); ctx.fill();
+      const eqTex = new THREE.CanvasTexture(c);
+      eqTex.mapping = THREE.EquirectangularReflectionMapping; eqTex.colorSpace = THREE.SRGBColorSpace;
+      const pmrem = new THREE.PMREMGenerator(renderer); pmrem.compileEquirectangularShader();
+      const envRT = pmrem.fromEquirectangular(eqTex);
+      eqTex.dispose(); pmrem.dispose();
+      return envRT;
+    }
+
+    /**
+     * =========================================================================
+     * RENDERER, EFFECTCOMPOSER & LUCES DINÁMICAS
+     * =========================================================================
+     */
+    const viewport = document.getElementById('viewport');
+    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    renderer.info.autoReset = false;
+    viewport.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(WORLDS[0].stormSky);
+    scene.fog = new THREE.FogExp2(WORLDS[0].stormFog, CONFIG.lighting.fogDensity);
+    const envRT = createProceduralEnvironment(renderer);
+    scene.environment = envRT.texture;
+
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, 110);
+    camera.position.set(0, 13.5, 14.5);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(Math.floor(window.innerWidth * 0.5), Math.floor(window.innerHeight * 0.5)),
+      0.64, 0.35, 0.85
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    const QUALITY_LEVELS = [
+      { name: 'LOW', maxDpr: 1.0, bloom: false },
+      { name: 'MED', maxDpr: 1.25, bloom: true },
+      { name: 'HIGH', maxDpr: 1.5, bloom: true }
+    ];
+    let qualityIdx = 2;
+
+    function applyQualityAndResize() {
+      const q = QUALITY_LEVELS[qualityIdx];
+      const dpr = Math.min(window.devicePixelRatio || 1, q.maxDpr);
+      const w = window.innerWidth, h = window.innerHeight;
+      renderer.setPixelRatio(dpr); renderer.setSize(w, h);
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+      composer.setPixelRatio(dpr); composer.setSize(w, h);
+      bloomPass.enabled = q.bloom;
+      bloomPass.resolution.set(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
+    }
+    applyQualityAndResize();
+    window.addEventListener('resize', applyQualityAndResize);
+
+    const hemiLight = new THREE.HemisphereLight(0x524b7d, 0x0b0e14, CONFIG.lighting.hemiIntensity);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xd9b8ff, CONFIG.lighting.moonIntensity);
+    dirLight.position.set(14, 24, 12);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.camera.left = -18; dirLight.shadow.camera.right = 18;
+    dirLight.shadow.camera.top = 18;  dirLight.shadow.camera.bottom = -18;
+    dirLight.shadow.camera.near = 2;  dirLight.shadow.camera.far = 64;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight); scene.add(dirLight.target);
+
+    const shippoLight = new THREE.PointLight(CONFIG.lighting.shippoAuraColor, CONFIG.lighting.shippoAuraIntensity, CONFIG.lighting.shippoAuraDist, 2);
+    shippoLight.castShadow = false; scene.add(shippoLight);
+
+    const burstLight = new THREE.PointLight(0xff4d88, 0, 18, 2);
+    burstLight.castShadow = false; scene.add(burstLight);
+
+    /**
+     * =========================================================================
+     * ENTORNO DINÁMICO DE LOS 10 MUNDOS (Suelo, Río, Torii, Cristales, Cedros/Cerezos)
+     * =========================================================================
+     */
+    const texStone = createPBRTextureSet('wetStone', 14, 14);
+    const texMetal = createPBRTextureSet('oxidizedMetal', 2, 2);
+    const texArmor = createPBRTextureSet('organicArmor', 2, 2);
+    const texWood = createPBRTextureSet('weatheredWood', 2, 4);
+    const mistTex = createRadialMistTexture();
+
+    const matGround = trackMat(new THREE.MeshStandardMaterial({
+      map: texStone.map, roughnessMap: texStone.roughnessMap, metalnessMap: texStone.metalnessMap, normalMap: texStone.normalMap,
+      color: WORLDS[0].groundCol, roughness: CONFIG.pbr.stoneRoughness, metalness: CONFIG.pbr.stoneMetalness
+    }));
+    const matRiver = trackMat(new THREE.MeshPhysicalMaterial({
+      map: texStone.map, normalMap: texStone.normalMap,
+      color: WORLDS[0].riverCol, emissive: WORLDS[0].riverEmissive, emissiveIntensity: 1.1,
+      roughness: 0.08, metalness: 0.25, clearcoat: 1.0, clearcoatRoughness: 0.06
+    }));
+    const matPillar = trackMat(new THREE.MeshStandardMaterial({
+      map: texStone.map, roughnessMap: texStone.roughnessMap, normalMap: texStone.normalMap,
+      color: 0x737d8a, roughness: 0.78, metalness: 0.12
+    }));
+    const matTorii = trackMat(new THREE.MeshStandardMaterial({
+      map: texWood.map, roughnessMap: texWood.roughnessMap, normalMap: texWood.normalMap,
+      color: WORLDS[0].toriiCol, roughness: 0.62, metalness: 0.08
+    }));
+    const matMetal = trackMat(new THREE.MeshStandardMaterial({
+      map: texMetal.map, roughnessMap: texMetal.roughnessMap, metalnessMap: texMetal.metalnessMap, normalMap: texMetal.normalMap,
+      roughness: CONFIG.pbr.metalRoughness, metalness: CONFIG.pbr.metalMetalness
+    }));
+    const matWood = trackMat(new THREE.MeshStandardMaterial({
+      map: texWood.map, roughnessMap: texWood.roughnessMap, normalMap: texWood.normalMap,
+      roughness: CONFIG.pbr.woodRoughness, metalness: 0.0
+    }));
+    const matFoliage = trackMat(new THREE.MeshStandardMaterial({
+      map: texWood.map, normalMap: texWood.normalMap,
+      color: WORLDS[0].foliageCol, roughness: 0.85, metalness: 0.04
+    }));
+
+    const groundGeo = trackGeo(new THREE.CircleGeometry(CONFIG.difficulty.arenaRadius, 64)); groundGeo.rotateX(-Math.PI / 2);
+    const groundMesh = new THREE.Mesh(groundGeo, matGround); groundMesh.receiveShadow = true; scene.add(groundMesh);
+
+    const riverGeo = trackGeo(new THREE.RingGeometry(CONFIG.difficulty.arenaRadius, CONFIG.difficulty.arenaRadius + 24, 64)); riverGeo.rotateX(-Math.PI / 2);
+    const riverMesh = new THREE.Mesh(riverGeo, matRiver); riverMesh.position.y = -0.14; riverMesh.receiveShadow = true; scene.add(riverMesh);
+
+    const altarGeo = trackGeo(new THREE.RingGeometry(5.2, 5.8, 48)); altarGeo.rotateX(-Math.PI / 2);
+    const altarMat = trackMat(new THREE.MeshStandardMaterial({
+      color: 0x2a1438, emissive: 0xc84bff, emissiveIntensity: 1.5, roughness: 0.3, metalness: 0.8
+    }));
+    const altarRing = new THREE.Mesh(altarGeo, altarMat); altarRing.position.y = 0.03; scene.add(altarRing);
+
+    // Portal Torii Japonés fusionado en 1 sola geometría para ahorrar draw calls
+    const tL = new THREE.CylinderGeometry(0.42, 0.5, 7.2, 10); tL.translate(-3.4, 3.6, 0);
+    const tR = new THREE.CylinderGeometry(0.42, 0.5, 7.2, 10); tR.translate(3.4, 3.6, 0);
+    const tTop = new THREE.BoxGeometry(9.8, 0.65, 0.9); tTop.translate(0, 7.2, 0);
+    const tMid = new THREE.BoxGeometry(7.8, 0.42, 0.6); tMid.translate(0, 5.7, 0);
+    const toriiGeo = trackGeo(mergeGeometries([tL, tR, tTop, tMid]));
+    tL.dispose(); tR.dispose(); tTop.dispose(); tMid.dispose();
+    const toriiMesh = new THREE.Mesh(toriiGeo, matTorii);
+    toriiMesh.position.set(0, 0, -19.5); toriiMesh.castShadow = true;
+    scene.add(toriiMesh);
+
+    // Pilares en ruinas (InstancedMesh)
+    const pillarPositions = [{ x: -3.4, z: -19.5, r: 0.7 }, { x: 3.4, z: -19.5, r: 0.7 }];
+    const pillarCount = 10;
+    const pillarInst = new THREE.InstancedMesh(trackGeo(new THREE.CylinderGeometry(0.82, 1.02, 4.4, 10)), matPillar, pillarCount);
+    pillarInst.castShadow = true; pillarInst.receiveShadow = true;
+    const tmpDummy = new THREE.Object3D();
+    for (let i = 0; i < pillarCount; i++) {
+      const ang = (i / pillarCount) * Math.PI * 2 + 0.35, rad = i % 2 === 0 ? 13.5 : 23.0;
+      const px = Math.cos(ang) * rad, pz = Math.sin(ang) * rad, scH = 0.72 + (i % 3) * 0.25;
+      tmpDummy.position.set(px, 2.2 * scH - 0.1, pz);
+      tmpDummy.rotation.set(0, ang, (i % 2 === 0 ? 0.03 : -0.03));
+      tmpDummy.scale.set(1, scH, 1); tmpDummy.updateMatrix();
+      pillarInst.setMatrixAt(i, tmpDummy.matrix);
+      pillarPositions.push({ x: px, z: pz, r: 1.15 });
+    }
+    pillarInst.instanceMatrix.needsUpdate = true; scene.add(pillarInst);
+
+    // Cristales de Bioma (Actos de Relámpago / Caverna Violeta / Volcán / Hielo / Hakurei)
+    const crystalCount = 16;
+    const crystalMat = trackMat(new THREE.MeshPhysicalMaterial({
+      color: 0xd48aff, emissive: 0x9b4dff, emissiveIntensity: 1.6, roughness: 0.12, metalness: 0.3, clearcoat: 1.0
+    }));
+    const crystalInst = new THREE.InstancedMesh(trackGeo(new THREE.ConeGeometry(0.95, 4.8, 5)), crystalMat, crystalCount);
+    const crystalBaseCoords = [];
+    for (let i = 0; i < crystalCount; i++) {
+      const ang = (i / crystalCount) * Math.PI * 2 + 0.18, rad = 25.5 + (i % 2) * 3.5;
+      crystalBaseCoords.push({ x: Math.cos(ang) * rad, z: Math.sin(ang) * rad, ang, sc: 0.7 + (i % 3) * 0.35 });
+    }
+    scene.add(crystalInst);
+
+    function updateWorldBiomeGeometry(world) {
+      for (let i = 0; i < crystalCount; i++) {
+        const c = crystalBaseCoords[i];
+        const s = world.crystalScale * c.sc;
+        tmpDummy.position.set(c.x, s > 0.01 ? s * 2.1 : -10, c.z);
+        tmpDummy.rotation.set((i % 2 === 0 ? 0.18 : -0.15), c.ang, 0.12);
+        tmpDummy.scale.set(s, s, s);
+        tmpDummy.updateMatrix();
+        crystalInst.setMatrixAt(i, tmpDummy.matrix);
+      }
+      crystalInst.instanceMatrix.needsUpdate = true;
+      crystalMat.color.setHex(world.bossColor);
+      crystalMat.emissive.setHex(world.bossColor);
+    }
+
+    // Árboles del bosque + Escombros + Hierba
+    const treeCount = 44;
+    const trunkInst = new THREE.InstancedMesh(trackGeo(new THREE.CylinderGeometry(0.45, 0.85, 8.5, 7)), matWood, treeCount);
+    const canopyInst = new THREE.InstancedMesh(trackGeo(new THREE.DodecahedronGeometry(3.2, 1)), matFoliage, treeCount);
+    trunkInst.castShadow = true;
+    for (let i = 0; i < treeCount; i++) {
+      const ang = (i / treeCount) * Math.PI * 2 + hash2D(i, 3, 9) * 0.18;
+      const rad = CONFIG.difficulty.arenaRadius + 10 + hash2D(i, 7, 5) * 9;
+      const tx = Math.cos(ang) * rad, tz = Math.sin(ang) * rad, sc = 0.85 + hash2D(i, 11, 2) * 0.65;
+      tmpDummy.position.set(tx, 4.2 * sc, tz); tmpDummy.rotation.set(0, ang, 0); tmpDummy.scale.set(sc, sc, sc);
+      tmpDummy.updateMatrix(); trunkInst.setMatrixAt(i, tmpDummy.matrix);
+      tmpDummy.position.set(tx, 8.6 * sc, tz); tmpDummy.scale.set(sc * 1.15, sc * 0.82, sc * 1.15);
+      tmpDummy.updateMatrix(); canopyInst.setMatrixAt(i, tmpDummy.matrix);
+    }
+    trunkInst.instanceMatrix.needsUpdate = true; canopyInst.instanceMatrix.needsUpdate = true;
+    scene.add(trunkInst); scene.add(canopyInst);
+
+    const grassCount = 135;
+    const grassInst = new THREE.InstancedMesh(trackGeo(new THREE.ConeGeometry(0.13, 0.68, 4)), matFoliage, grassCount);
+    for (let i = 0; i < grassCount; i++) {
+      const ang = hash2D(i, 19, 4) * Math.PI * 2, rad = 6.0 + hash2D(i, 23, 6) * (CONFIG.difficulty.arenaRadius - 7);
+      tmpDummy.position.set(Math.cos(ang) * rad, 0.28, Math.sin(ang) * rad);
+      tmpDummy.rotation.set((hash2D(i, 4, 2) - 0.5) * 0.35, ang, 0);
+      const sc = 0.7 + hash2D(i, 9, 1) * 0.85; tmpDummy.scale.set(sc, sc, sc);
+      tmpDummy.updateMatrix(); grassInst.setMatrixAt(i, tmpDummy.matrix);
+    }
+    grassInst.instanceMatrix.needsUpdate = true; scene.add(grassInst);
+
+    // Niebla Volumétrica & Pétalos de Cerezo
+    const MIST_COUNT = 22;
+    const mistMat = trackMat(new THREE.MeshStandardMaterial({
+      map: mistTex, transparent: true, opacity: 0.23, depthWrite: false, roughness: 1.0, emissive: 0x354d7a, emissiveIntensity: 0.45
+    }));
+    const mistInst = new THREE.InstancedMesh(trackGeo(new THREE.PlaneGeometry(11, 6)), mistMat, MIST_COUNT);
+    const mistData = [], tmpColor = new THREE.Color();
+    for (let i = 0; i < MIST_COUNT; i++) {
+      const ang = (i / MIST_COUNT) * Math.PI * 2, rad = 7 + (i % 4) * 6.8;
+      mistData.push({ x: Math.cos(ang) * rad, y: 1.5 + (i % 3) * 0.85, z: Math.sin(ang) * rad, vx: (hash2D(i, 2, 31) - 0.5) * 0.7, vz: (hash2D(i, 3, 37) - 0.5) * 0.7, scale: 0.85 + (i % 3) * 0.3 });
+      mistInst.setColorAt(i, tmpColor.setHex(0x3a5278));
+    }
+    mistInst.instanceColor.needsUpdate = true; scene.add(mistInst);
+
+    const PETAL_COUNT = 60;
+    const petalMat = trackMat(new THREE.MeshStandardMaterial({
+      color: 0xffb3d1, emissive: 0xff7eb3, emissiveIntensity: 0.45, roughness: 0.6, side: THREE.DoubleSide
+    }));
+    const petalInst = new THREE.InstancedMesh(trackGeo(new THREE.PlaneGeometry(0.28, 0.16)), petalMat, PETAL_COUNT);
+    petalInst.frustumCulled = false; scene.add(petalInst);
+    const petalData = Array.from({ length: PETAL_COUNT }, (_, i) => ({
+      x: (hash2D(i, 1, 7) - 0.5) * 44, y: 2 + hash2D(i, 2, 7) * 14, z: (hash2D(i, 3, 7) - 0.5) * 44, speed: 1.8 + hash2D(i, 4, 7) * 1.4
+    }));
+
+    /**
+     * =========================================================================
+     * MODELOS HUMANOS ARTICULADOS 3D PBR (Inuyasha, Kagome y Shippo)
+     * Usando mergeGeometries para alto detalle humano con mínimo costo de GPU
+     * =========================================================================
+     */
+    const skinMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf4d4bc, roughness: 0.68, metalness: 0.03 }));
+    const inuFaceMat = trackMat(new THREE.MeshStandardMaterial({ map: createHumanFaceTexture('#e8a317', '#f4d4bc', true), roughness: 0.65 }));
+    const kagFaceMat = trackMat(new THREE.MeshStandardMaterial({ map: createHumanFaceTexture('#3a2722', '#f7dac5', false), roughness: 0.65 }));
+
+    // --- 1. INUYASHA ARTICULADO ---
+    const playerGroup = new THREE.Group();
+    scene.add(playerGroup);
+
+    const inuHaoriMat = trackMat(new THREE.MeshPhysicalMaterial({
+      map: texArmor.map, roughnessMap: texArmor.roughnessMap, normalMap: texArmor.normalMap,
+      color: 0xc8233c, roughness: 0.6, metalness: 0.1, clearcoat: 0.3
+    }));
+
+    // Torso humano estilizado: pecho, hombros, cintura, cuello blanco y hakama superior
+    const iChest = new THREE.CylinderGeometry(0.32, 0.25, 0.62, 10); iChest.translate(0, 1.18, 0);
+    const iSkirt = new THREE.CylinderGeometry(0.27, 0.44, 0.42, 10); iSkirt.translate(0, 0.72, 0);
+    const iShoulders = new THREE.BoxGeometry(0.84, 0.22, 0.32); iShoulders.translate(0, 1.42, 0);
+    const inuTorsoGeo = trackGeo(mergeGeometries([iChest, iSkirt, iShoulders]));
+    iChest.dispose(); iSkirt.dispose(); iShoulders.dispose();
+    const inuTorsoMesh = new THREE.Mesh(inuTorsoGeo, inuHaoriMat); inuTorsoMesh.castShadow = true;
+    playerGroup.add(inuTorsoMesh);
+
+    // Cuello y rosario Kotonodama
+    const collarMesh = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.18, 0.055, 6, 12)), trackMat(new THREE.MeshStandardMaterial({ color: 0xede6dc, roughness: 0.8 })));
+    collarMesh.rotation.x = Math.PI / 2; collarMesh.position.y = 1.51;
+    playerGroup.add(collarMesh);
+
+    // Hombrera evolutiva (Nv. 2+)
+    const pauldronMat = trackMat(new THREE.MeshStandardMaterial({
+      map: texMetal.map, roughnessMap: texMetal.roughnessMap, metalnessMap: texMetal.metalnessMap,
+      color: 0xd0d9e8, roughness: 0.28, metalness: 0.92
+    }));
+    const pL = new THREE.SphereGeometry(0.22, 8, 6); pL.scale(1.2, 0.65, 1.1); pL.translate(-0.44, 1.46, 0);
+    const pR = new THREE.SphereGeometry(0.22, 8, 6); pR.scale(1.2, 0.65, 1.1); pR.translate(0.44, 1.46, 0);
+    const pauldronGeo = trackGeo(mergeGeometries([pL, pR])); pL.dispose(); pR.dispose();
+    const pauldronMesh = new THREE.Mesh(pauldronGeo, pauldronMat); pauldronMesh.visible = false;
+    playerGroup.add(pauldronMesh);
+
+    // Piernas humanas articuladas (Caminata fluida)
+    const legGeo = trackGeo(new THREE.CapsuleGeometry(0.125, 0.44, 5, 8)); legGeo.translate(0, -0.32, 0);
+    const inuLegL = new THREE.Mesh(legGeo, inuHaoriMat); inuLegL.position.set(-0.16, 0.66, 0); inuLegL.castShadow = true;
+    const inuLegR = new THREE.Mesh(legGeo, inuHaoriMat); inuLegR.position.set(0.16, 0.66, 0); inuLegR.castShadow = true;
+    playerGroup.add(inuLegL, inuLegR);
+
+    // Cabeza humana proporcionada (orientada para que U=0.5 de textura mire a +Z)
+    const headGeo = trackGeo(new THREE.SphereGeometry(0.25, 16, 14));
+    headGeo.rotateY(-Math.PI / 2);
+    const inuHead = new THREE.Mesh(headGeo, inuFaceMat);
+    inuHead.position.y = 1.76; inuHead.castShadow = true;
+    playerGroup.add(inuHead);
+
+    // Cabello plateado en capas + orejas de lobo
+    const silverHairMat = trackMat(new THREE.MeshPhysicalMaterial({
+      map: texArmor.map, color: 0xedf2fc, roughness: 0.42, metalness: 0.14, clearcoat: 0.45
+    }));
+    const hairGroup = new THREE.Group();
+    hairGroup.position.set(0, 1.78, -0.02);
+    const hCap = new THREE.SphereGeometry(0.265, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62); hCap.rotateX(-0.22);
+    const hBack1 = new THREE.ConeGeometry(0.26, 0.95, 7); hBack1.rotateX(0.24); hBack1.translate(0, -0.42, -0.24);
+    const hBack2 = new THREE.ConeGeometry(0.18, 0.85, 6); hBack2.rotateX(0.22); hBack2.rotateZ(-0.14); hBack2.translate(-0.15, -0.38, -0.2);
+    const hBack3 = new THREE.ConeGeometry(0.18, 0.85, 6); hBack3.rotateX(0.22); hBack3.rotateZ(0.14); hBack3.translate(0.15, -0.38, -0.2);
+    const eL = new THREE.ConeGeometry(0.085, 0.24, 5); eL.rotateZ(0.22); eL.translate(-0.18, 0.26, 0.04);
+    const eR = new THREE.ConeGeometry(0.085, 0.24, 5); eR.rotateZ(-0.22); eR.translate(0.18, 0.26, 0.04);
+    const inuHairGeo = trackGeo(mergeGeometries([hCap, hBack1, hBack2, hBack3, eL, eR]));
+    hCap.dispose(); hBack1.dispose(); hBack2.dispose(); hBack3.dispose(); eL.dispose(); eR.dispose();
+    const inuHairMesh = new THREE.Mesh(inuHairGeo, silverHairMat);
+    hairGroup.add(inuHairMesh);
+    playerGroup.add(hairGroup);
+
+    // Brazo izquierdo animado + Brazo derecho con Tessaiga
+    const armGeo = trackGeo(new THREE.CapsuleGeometry(0.095, 0.36, 4, 8)); armGeo.translate(0, -0.24, 0);
+    const inuArmL = new THREE.Mesh(armGeo, inuHaoriMat); inuArmL.position.set(-0.42, 1.42, 0);
+    playerGroup.add(inuArmL);
+
+    const bladePivot = new THREE.Group();
+    bladePivot.position.set(0.42, 1.42, 0.05);
+    const inuArmR = new THREE.Mesh(armGeo, inuHaoriMat); inuArmR.rotation.x = -0.9;
+    bladePivot.add(inuArmR);
+
+    const bladeMat = trackMat(new THREE.MeshPhysicalMaterial({
+      map: texMetal.map, roughnessMap: texMetal.roughnessMap, metalnessMap: texMetal.metalnessMap,
+      color: GEAR_LEVELS[0].bladeCol, emissive: GEAR_LEVELS[0].emissive, emissiveIntensity: 1.5,
+      roughness: 0.22, metalness: 0.92, clearcoat: 0.85
+    }));
+    const hilt = new THREE.CylinderGeometry(0.045, 0.045, 0.42, 6); hilt.rotateX(Math.PI / 2); hilt.translate(0, -0.25, 0.38);
+    const bladeGeoRaw = new THREE.BoxGeometry(0.08, 0.16, 1.95); bladeGeoRaw.translate(0, -0.25, 1.55);
+    const tessaigaGeo = trackGeo(mergeGeometries([hilt, bladeGeoRaw])); hilt.dispose(); bladeGeoRaw.dispose();
+    const bladeMesh = new THREE.Mesh(tessaigaGeo, bladeMat); bladeMesh.castShadow = true;
+    bladePivot.add(bladeMesh);
+    playerGroup.add(bladePivot);
+
+    // Cinta de corte Tessaiga (BufferGeometry procedural)
+    const SLASH_SEGMENTS = 14, slashPositions = new Float32Array((SLASH_SEGMENTS + 1) * 2 * 3), slashIndices = [];
+    for (let i = 0; i < SLASH_SEGMENTS; i++) { const a = i * 2; slashIndices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const slashGeo = trackGeo(new THREE.BufferGeometry());
+    slashGeo.setAttribute('position', new THREE.BufferAttribute(slashPositions, 3)); slashGeo.setIndex(slashIndices);
+    const slashMat = trackMat(new THREE.MeshStandardMaterial({
+      color: 0xff80a0, emissive: 0xff3b68, emissiveIntensity: 2.8, roughness: 0.15, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false
+    }));
+    const slashRibbon = new THREE.Mesh(slashGeo, slashMat); slashRibbon.frustumCulled = false; scene.add(slashRibbon);
+
+    // --- 2. KAGOME ARTICULADA (Seifuku -> Miko Sagrada) ---
+    const kagomeGroup = new THREE.Group();
+    scene.add(kagomeGroup);
+
+    const kagBlouseMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf6f6fa, roughness: 0.72 }));
+    const kagSkirtMat = trackMat(new THREE.MeshPhysicalMaterial({ map: texArmor.map, color: 0x1d6b4c, roughness: 0.6, clearcoat: 0.25 }));
+
+    const kTorso = new THREE.CylinderGeometry(0.24, 0.2, 0.5, 10); kTorso.translate(0, 1.12, 0);
+    const kArmL = new THREE.CapsuleGeometry(0.07, 0.34, 4, 6); kArmL.translate(-0.28, 1.12, 0.1);
+    const kArmR = new THREE.CapsuleGeometry(0.07, 0.34, 4, 6); kArmR.rotateX(-0.7); kArmR.translate(0.28, 1.16, 0.22);
+    const kagUpperGeo = trackGeo(mergeGeometries([kTorso, kArmL, kArmR])); kTorso.dispose(); kArmL.dispose(); kArmR.dispose();
+    const kagUpperMesh = new THREE.Mesh(kagUpperGeo, kagBlouseMat); kagUpperMesh.castShadow = true;
+    kagomeGroup.add(kagUpperMesh);
+
+    const kSkirtGeo = trackGeo(new THREE.CylinderGeometry(0.21, 0.42, 0.46, 12));
+    kSkirtGeo.translate(0, 0.68, 0);
+    const kagSkirtMesh = new THREE.Mesh(kSkirtGeo, kagSkirtMat); kagSkirtMesh.castShadow = true;
+    kagomeGroup.add(kagSkirtMesh);
+
+    const kagLegGeo = trackGeo(new THREE.CapsuleGeometry(0.09, 0.38, 4, 8)); kagLegGeo.translate(0, -0.26, 0);
+    const kagLegL = new THREE.Mesh(kagLegGeo, skinMat); kagLegL.position.set(-0.12, 0.56, 0);
+    const kagLegR = new THREE.Mesh(kagLegGeo, skinMat); kagLegR.position.set(0.12, 0.56, 0);
+    kagomeGroup.add(kagLegL, kagLegR);
+
+    const kagHeadMesh = new THREE.Mesh(headGeo, kagFaceMat);
+    kagHeadMesh.scale.setScalar(0.9); kagHeadMesh.position.y = 1.56; kagHeadMesh.castShadow = true;
+    kagomeGroup.add(kagHeadMesh);
+
+    const kagHairMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x161829, roughness: 0.48 }));
+    const khCap = new THREE.SphereGeometry(0.235, 10, 10, 0, Math.PI * 2, 0, Math.PI * 0.62); khCap.rotateX(-0.18); khCap.translate(0, 1.58, -0.02);
+    const khBack = new THREE.ConeGeometry(0.23, 0.85, 8); khBack.rotateX(0.22); khBack.translate(0, 1.22, -0.22);
+    const kagHairGeo = trackGeo(mergeGeometries([khCap, khBack])); khCap.dispose(); khBack.dispose();
+    const kagHairMesh = new THREE.Mesh(kagHairGeo, kagHairMat);
+    kagomeGroup.add(kagHairMesh);
+
+    const kagBow = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.48, 0.032, 6, 14, Math.PI)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0xf5cf78, emissive: 0xff9ee6, emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.7 }))
+    );
+    kagBow.position.set(0.32, 1.15, 0.36); kagBow.rotation.z = -Math.PI / 2;
+    kagomeGroup.add(kagBow);
+
+    // --- 3. SHIPPO (Zorrito Kitsune estilizado) ---
+    const shippoGroup = new THREE.Group();
+    scene.add(shippoGroup);
+    const shippoFurMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd88248, emissive: 0x2a88ff, emissiveIntensity: 0.85, roughness: 0.58 }));
+    const sHead = new THREE.SphereGeometry(0.2, 10, 8); sHead.translate(0, 0.24, 0);
+    const sBody = new THREE.CapsuleGeometry(0.15, 0.18, 4, 8);
+    const sEarL = new THREE.ConeGeometry(0.07, 0.18, 5); sEarL.rotateZ(0.25); sEarL.translate(-0.13, 0.42, 0);
+    const sEarR = new THREE.ConeGeometry(0.07, 0.18, 5); sEarR.rotateZ(-0.25); sEarR.translate(0.13, 0.42, 0);
+    const sTail = new THREE.ConeGeometry(0.13, 0.42, 6); sTail.rotateX(-0.95); sTail.translate(0, 0.02, -0.26);
+    const shippoGeo = trackGeo(mergeGeometries([sHead, sBody, sEarL, sEarR, sTail]));
+    sHead.dispose(); sBody.dispose(); sEarL.dispose(); sEarR.dispose(); sTail.dispose();
+    const shippoMesh = new THREE.Mesh(shippoGeo, shippoFurMat);
+    shippoGroup.add(shippoMesh);
+
+    /**
+     * =========================================================================
+     * ENEMIGOS YOKAI, JEFE CON SILUETA POR BIOMA Y FRAGMENTO SHIKON
+     * =========================================================================
+     */
+    const enemyPool = [];
+    const eTorso = new THREE.CapsuleGeometry(0.34, 0.75, 5, 8); eTorso.translate(0, 0.95, 0);
+    const eHornL = new THREE.ConeGeometry(0.09, 0.38, 5); eHornL.rotateZ(0.35); eHornL.translate(-0.22, 1.65, 0.08);
+    const eHornR = new THREE.ConeGeometry(0.09, 0.38, 5); eHornR.rotateZ(-0.35); eHornR.translate(0.22, 1.65, 0.08);
+    const eArms = new THREE.BoxGeometry(1.12, 0.18, 0.22); eArms.translate(0, 1.15, 0.24);
+    const enemyMergedGeo = trackGeo(mergeGeometries([eTorso, eHornL, eHornR, eArms]));
+    eTorso.dispose(); eHornL.dispose(); eHornR.dispose(); eArms.dispose();
+    const enemyCoreGeo = trackGeo(new THREE.OctahedronGeometry(0.22, 0));
+    const enemyArmorMat = trackMat(new THREE.MeshPhysicalMaterial({
+      map: texArmor.map, roughnessMap: texArmor.roughnessMap, normalMap: texArmor.normalMap,
+      color: 0x3b2645, roughness: 0.52, metalness: 0.4, clearcoat: 0.5
+    }));
+
+    for (let i = 0; i < CONFIG.difficulty.maxActiveEnemies; i++) {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(enemyMergedGeo, enemyArmorMat); body.castShadow = true;
+      const coreMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xff5470, emissive: 0xff284d, emissiveIntensity: 1.6, roughness: 0.25, metalness: 0.6 }));
+      const core = new THREE.Mesh(enemyCoreGeo, coreMat); core.position.set(0, 1.38, 0.35);
+      group.add(body, core); group.visible = false; scene.add(group);
+      enemyPool.push({ active: false, group, coreMat, x: 0, z: 0, hp: 50, maxHp: 50, speed: 3.8, state: 'chase', stateTimer: 0, ranged: false, flashTimer: 0 });
+    }
+
+    // Jefe Yokai articulado con apéndices según el Acto (ciempíes/araña/dragón/alas/espejo)
+    const bossGroup = new THREE.Group();
+    const bossBodyMat = trackMat(new THREE.MeshPhysicalMaterial({
+      map: texArmor.map, roughnessMap: texArmor.roughnessMap, normalMap: texArmor.normalMap,
+      color: 0x6e2747, roughness: 0.42, metalness: 0.45, clearcoat: 0.65
+    }));
+    const bossCoreMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xff70d0, emissive: 0xd442ff, emissiveIntensity: 2.6, roughness: 0.2, metalness: 0.8 }));
+    const bChest = new THREE.CapsuleGeometry(0.75, 1.1, 6, 10); bChest.translate(0, 1.55, 0);
+    const bShoulders = new THREE.BoxGeometry(2.1, 0.42, 0.65); bShoulders.translate(0, 2.05, 0);
+    const bHead = new THREE.SphereGeometry(0.45, 12, 10); bHead.translate(0, 2.75, 0.12);
+    const bossBodyGeo = trackGeo(mergeGeometries([bChest, bShoulders, bHead]));
+    bChest.dispose(); bShoulders.dispose(); bHead.dispose();
+    const bossBody = new THREE.Mesh(bossBodyGeo, bossBodyMat); bossBody.castShadow = true;
+    const bossCrown = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.55, 0)), bossCoreMat); bossCrown.position.y = 3.45;
+    const bossAuraRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.45, 0.09, 6, 20)), bossCoreMat); bossAuraRing.position.set(0, 1.9, -0.5);
+    bossGroup.add(bossBody, bossCrown, bossAuraRing);
+    bossGroup.visible = false; scene.add(bossGroup);
+
+    const bossState = { active: false, x: 0, z: -12, hp: 200, maxHp: 200, speed: 3.6, state: 'chase', stateTimer: 0, stunTimer: 0, flashTimer: 0 };
+
+    const shikonDropMesh = new THREE.Mesh(
+      trackGeo(new THREE.OctahedronGeometry(0.62, 0)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0xffb8ff, emissive: 0xef5cff, emissiveIntensity: 3.2, roughness: 0.1, metalness: 0.9 }))
+    );
+    shikonDropMesh.visible = false; scene.add(shikonDropMesh);
+
+    const kazaanaMesh = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(1.5, 0.26, 8, 24)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0x220836, emissive: 0xa855ff, emissiveIntensity: 3.0, roughness: 0.2 }))
+    );
+    kazaanaMesh.rotation.x = Math.PI / 2; kazaanaMesh.visible = false; scene.add(kazaanaMesh);
+
+    const hiraikotsuMesh = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(2.6, 0.18, 0.55)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0xf4ebd9, emissive: 0xf5b942, emissiveIntensity: 1.4, roughness: 0.4 }))
+    );
+    hiraikotsuMesh.visible = false; scene.add(hiraikotsuMesh);
+
+    // InstancedMesh Pools (Proyectiles & Partículas)
+    const MAX_ENEMY_PROJ = 30;
+    const eProjInst = new THREE.InstancedMesh(
+      trackGeo(new THREE.OctahedronGeometry(0.28, 0)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0xff708a, emissive: 0xff294c, emissiveIntensity: 2.6, roughness: 0.2 })),
+      MAX_ENEMY_PROJ
+    );
+    eProjInst.frustumCulled = false; scene.add(eProjInst);
+    const enemyProjPool = Array.from({ length: MAX_ENEMY_PROJ }, () => ({ active: false, x: 0, y: 1.1, z: 0, vx: 0, vz: 0, life: 0, damage: 12 }));
+
+    const MAX_PLAYER_PROJ = 20;
+    const pProjGeo = trackGeo(new THREE.ConeGeometry(0.22, 0.95, 6)); pProjGeo.rotateX(Math.PI / 2);
+    const pProjInst = new THREE.InstancedMesh(
+      pProjGeo,
+      trackMat(new THREE.MeshStandardMaterial({ color: 0xffb3ef, emissive: 0x5cc8ff, emissiveIntensity: 2.8, roughness: 0.15 })),
+      MAX_PLAYER_PROJ
+    );
+    pProjInst.frustumCulled = false; scene.add(pProjInst);
+    const playerProjPool = Array.from({ length: MAX_PLAYER_PROJ }, () => ({ active: false, x: 0, y: 1.1, z: 0, vx: 0, vz: 0, yaw: 0, life: 0, damage: 24 }));
+
+    const MAX_PARTICLES = 140;
+    const partInst = new THREE.InstancedMesh(
+      trackGeo(new THREE.BoxGeometry(0.16, 0.16, 0.16)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x5cc8ff, emissiveIntensity: 2.3, roughness: 0.3 })),
+      MAX_PARTICLES
+    );
+    partInst.frustumCulled = false; scene.add(partInst);
+    const particlePool = Array.from({ length: MAX_PARTICLES }, () => ({
+      active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.4, color: 0x5cc8ff
+    }));
+
+    /**
+     * =========================================================================
+     * ESTADO DE CAMPAÑA, MISIONES Y OBJETIVOS
+     * =========================================================================
+     */
+    const state = {
+      mode: 'playing', actIdx: 0, shards: 0, gearLevel: 1, bond: 15, shownBondMilestone: 0,
+      phase: 'horde', hordeKills: 0, hordeTarget: WORLDS[0].minKill, spawnedInAct: 0, spawnTimer: 0.7,
+      purifyBlend: 0, shikonDrop: { active: false, x: 0, z: 0 }, hitStop: 0, camShake: 0, burstLightLife: 0,
+      player: {
+        x: 0, z: 6, yaw: Math.PI, targetYaw: Math.PI, hp: 120, maxHp: 120, stamina: 100, maxStamina: 100,
+        lastHitTime: -10, comboStep: 0, comboReset: 0, attackCd: 0, slashAnim: 0, slashDir: 1,
+        dashTimer: 0, dashCd: 0, dashVx: 0, dashVz: 0, specialCd: 0, invulnTimer: 0
+      },
+      kagome: { x: -2.2, z: 7.5, yaw: Math.PI, shootCd: 1.0, healTimer: 0 },
+      shippo: { x: 1.4, y: 2.1, z: 6.5 },
+      allies: { cd1: 0, max1: 13, cd2: 0, max2: 11, cd3: 0, max3: 17, kazaanaTimer: 0, kazaanaX: 0, kazaanaZ: 0, hiraTimer: 0, hiraOriginX: 0, hiraOriginZ: 0, hiraYaw: 0 }
+    };
+
+    const _v1 = new THREE.Vector3(), _camTarget = new THREE.Vector3(), _camDesired = new THREE.Vector3();
+    const _mat4 = new THREE.Matrix4(), _quat = new THREE.Quaternion(), _scaleVec = new THREE.Vector3(), _euler = new THREE.Euler();
+    const _zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
+    const _raycaster = new THREE.Raycaster(), _mouseNDC = new THREE.Vector2();
+    const _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _rayHit = new THREE.Vector3();
+    const _colA = new THREE.Color(), _colB = new THREE.Color();
+
+    /**
+     * =========================================================================
+     * CONTROLES TÁCTILES, AUDIO UNLOCK Y TECLADO/RATÓN
+     * =========================================================================
+     */
+    const keys = {}, joy = { active: false, pointerId: null, originX: 0, originY: 0, dx: 0, dy: 0 };
+    const joyBaseEl = document.getElementById('joy-base'), joyKnobEl = document.getElementById('joy-knob'), leftZoneEl = document.getElementById('left-touch-zone');
+
+    let hasUserGesture = false;
+    const onFirstGesture = () => {
+      hasUserGesture = true;
+      OST.unlockAndStart();
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { once: true, passive: true });
+    window.addEventListener('keydown', onFirstGesture, { once: true, passive: true });
+
+    function haptic(ms = 14) {
+      if (!hasUserGesture) return;
+      if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (_) {} }
+    }
+
+    leftZoneEl.addEventListener('pointerdown', (e) => {
+      if (joy.active) return;
+      joy.active = true; joy.pointerId = e.pointerId; joy.originX = e.clientX; joy.originY = e.clientY; joy.dx = 0; joy.dy = 0;
+      leftZoneEl.setPointerCapture(e.pointerId);
+      joyBaseEl.style.left = `${e.clientX}px`; joyBaseEl.style.top = `${e.clientY}px`;
+      joyKnobEl.style.transform = 'translate(0px, 0px)'; joyBaseEl.classList.add('active');
+    });
+
+    leftZoneEl.addEventListener('pointermove', (e) => {
+      if (!joy.active || e.pointerId !== joy.pointerId) return;
+      const maxR = 44, rawX = e.clientX - joy.originX, rawY = e.clientY - joy.originY;
+      const dist = Math.hypot(rawX, rawY), clamped = Math.min(dist, maxR), ang = Math.atan2(rawY, rawX);
+      const kx = Math.cos(ang) * clamped, ky = Math.sin(ang) * clamped;
+      joy.dx = clamped > 4 ? kx / maxR : 0; joy.dy = clamped > 4 ? ky / maxR : 0;
+      joyKnobEl.style.transform = `translate(${kx}px, ${ky}px)`;
+    });
+
+    const resetJoy = (e) => {
+      if (!joy.active || e.pointerId !== joy.pointerId) return;
+      joy.active = false; joy.pointerId = null; joy.dx = 0; joy.dy = 0; joyBaseEl.classList.remove('active');
+    };
+    leftZoneEl.addEventListener('pointerup', resetJoy); leftZoneEl.addEventListener('pointercancel', resetJoy);
+
+    document.getElementById('btn-attack').addEventListener('pointerdown', (e) => { e.stopPropagation(); triggerAttack(null); haptic(15); });
+    document.getElementById('btn-dash').addEventListener('pointerdown', (e) => { e.stopPropagation(); triggerDash(); haptic(20); });
+    document.getElementById('btn-special').addEventListener('pointerdown', (e) => { e.stopPropagation(); triggerSpecial(); haptic(28); });
+    document.getElementById('btn-miroku').addEventListener('pointerdown', (e) => { e.stopPropagation(); summonAlly(1); haptic(22); });
+    document.getElementById('btn-sango').addEventListener('pointerdown', (e) => { e.stopPropagation(); summonAlly(2); haptic(22); });
+    document.getElementById('btn-sesshomaru').addEventListener('pointerdown', (e) => { e.stopPropagation(); summonAlly(3); haptic(30); });
+
+    const audioBtn = document.getElementById('btn-audio');
+    function updateAudioBtn(on) {
+      audioBtn.textContent = on ? '🔊 OST' : '🔇 MUTE';
+      audioBtn.classList.toggle('muted', !on);
+    }
+    audioBtn.addEventListener('click', (e) => { e.stopPropagation(); updateAudioBtn(OST.toggle()); });
+
+    const qualityBtn = document.getElementById('btn-quality');
+    qualityBtn.addEventListener('click', (e) => {
+      e.stopPropagation(); qualityIdx = (qualityIdx + 1) % QUALITY_LEVELS.length;
+      qualityBtn.textContent = QUALITY_LEVELS[qualityIdx].name; applyQualityAndResize();
+    });
+
+    document.getElementById('btn-pause').addEventListener('click', (e) => { e.stopPropagation(); togglePause(); });
+    document.getElementById('btn-modal-action').addEventListener('click', () => {
+      if (state.mode === 'paused') togglePause(); else restartCampaign();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'KeyP' && !e.repeat && (state.mode === 'playing' || state.mode === 'paused')) { togglePause(); return; }
+      if (e.code === 'KeyM' && !e.repeat) { updateAudioBtn(OST.toggle()); return; }
+      if (state.mode !== 'playing') return;
+      if (e.code === 'Space' && !e.repeat) { e.preventDefault(); triggerDash(); }
+      else if (e.code === 'KeyJ' && !e.repeat) triggerAttack(null);
+      else if ((e.code === 'KeyX' || e.code === 'KeyK' || e.code === 'KeyE') && !e.repeat) triggerSpecial();
+      else if (e.code === 'Digit1' && !e.repeat) summonAlly(1);
+      else if (e.code === 'Digit2' && !e.repeat) summonAlly(2);
+      else if (e.code === 'Digit3' && !e.repeat) summonAlly(3);
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+    window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || state.mode !== 'playing') return;
+      if (e.button === 0) {
+        _mouseNDC.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+        _raycaster.setFromCamera(_mouseNDC, camera);
+        if (_raycaster.ray.intersectPlane(_groundPlane, _rayHit)) triggerAttack(Math.atan2(_rayHit.x - state.player.x, _rayHit.z - state.player.z));
+        else triggerAttack(null);
+      } else if (e.button === 2) triggerSpecial();
+    });
+    renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    /**
+     * =========================================================================
+     * CAMBIO DE MUNDOS, EVOLUCIÓN Y COMBATE
+     * =========================================================================
+     */
+    let dialogueTimer = null;
+    function showDialogue(speaker, text, sec = 3.6) {
+      document.getElementById('dialogue-speaker').textContent = speaker;
+      document.getElementById('dialogue-text').textContent = text;
+      const box = document.getElementById('dialogue-toast'); box.classList.remove('hidden');
+      clearTimeout(dialogueTimer);
+      dialogueTimer = setTimeout(() => box.classList.add('hidden'), sec * 1000);
+    }
+
+    function applyGearVisuals() {
+      const g = GEAR_LEVELS[state.gearLevel - 1];
+      bladeMat.color.setHex(g.bladeCol); bladeMat.emissive.setHex(g.emissive);
+      slashMat.color.setHex(g.emissive); slashMat.emissive.setHex(g.emissive);
+      pauldronMesh.visible = g.lv >= 2;
+      pauldronMesh.material.color.setHex(g.lv >= 6 ? 0xf2cf78 : 0xd0d9e8);
+      kagSkirtMat.color.setHex(g.miko ? 0xc4243b : 0x1d6b4c);
+      state.player.maxHp = 120 + (g.lv - 1) * 14;
+      document.getElementById('gear-tag').textContent = `Nv. ${g.lv}`;
+      document.getElementById('gear-name').textContent = `${g.weapon} · ${g.outfit}`;
+    }
+
+    function gainBond(amt) {
+      state.bond = Math.min(100, state.bond + amt);
+      const lines = [
+        { t: 35, s: 'Kagome', m: '«¡No te apartes, Inuyasha! Nuestros corazones luchan juntos.»' },
+        { t: 65, s: 'Inuyasha', m: '«Mientras esté aquí, ningún yokai volverá a herirte, Kagome.»' },
+        { t: 95, s: 'Inuyasha & Kagome', m: '«¡Vínculo al máximo! Luna Carmesí [X] desata su poder total.»' }
+      ];
+      for (const l of lines) {
+        if (state.bond >= l.t && state.shownBondMilestone < l.t) {
+          state.shownBondMilestone = l.t; showDialogue(l.s, l.m, 4.0); break;
+        }
+      }
+    }
+
+    function startWorld(idx) {
+      state.actIdx = idx;
+      const w = WORLDS[idx];
+      state.phase = 'horde'; state.hordeKills = 0; state.hordeTarget = w.minKill;
+      state.spawnedInAct = 0; state.spawnTimer = 0.6; state.purifyBlend = 0;
+      state.shikonDrop.active = false; shikonDropMesh.visible = false;
+      bossState.active = false; bossGroup.visible = false;
+      OST.purified = false; OST.bossActive = false;
+
+      // Transformación física y cromática completa del mundo actual
+      matGround.color.setHex(w.groundCol);
+      matRiver.color.setHex(w.riverCol);
+      matRiver.emissive.setHex(w.riverEmissive);
+      matFoliage.color.setHex(w.foliageCol);
+      matTorii.color.setHex(w.toriiCol);
+      altarMat.emissive.setHex(w.bossColor);
+      updateWorldBiomeGeometry(w);
+
+      document.getElementById('boss-bar-box').classList.add('hidden');
+      document.getElementById('act-tag').textContent = `ACTO ${w.roman} / X`;
+      document.getElementById('biome-title').textContent = w.name;
+      showDialogue('Shippo', `Mundo ${w.roman}: ${w.name}. ¡Purifica la horda para enfrentar a ${w.boss}!`, 4.0);
+    }
+
+    function spawnParticles(x, y, z, colorHex, count, speed) {
+      let n = 0;
+      for (let i = 0; i < MAX_PARTICLES && n < count; i++) {
+        const pt = particlePool[i];
+        if (!pt.active) {
+          pt.active = true; pt.x = x; pt.y = y; pt.z = z;
+          const a = Math.random() * Math.PI * 2, sp = speed * (0.4 + Math.random() * 0.7);
+          pt.vx = Math.cos(a) * sp; pt.vy = 2.0 + Math.random() * 4.2; pt.vz = Math.sin(a) * sp;
+          pt.life = 0.28 + Math.random() * 0.25; pt.maxLife = pt.life; pt.color = colorHex; n++;
+        }
+      }
+    }
+
+    function spawnPlayerBolt(x, z, yaw, damage) {
+      for (let i = 0; i < MAX_PLAYER_PROJ; i++) {
+        const pr = playerProjPool[i];
+        if (!pr.active) {
+          pr.active = true; pr.x = x + Math.sin(yaw) * 0.9; pr.y = 1.05; pr.z = z + Math.cos(yaw) * 0.9;
+          pr.vx = Math.sin(yaw) * 20; pr.vz = Math.cos(yaw) * 20; pr.yaw = yaw; pr.life = 0.9; pr.damage = damage;
+          return;
+        }
+      }
+    }
+
+    function spawnEnemyProjectile(x, z, vx, vz, damage) {
+      for (let i = 0; i < MAX_ENEMY_PROJ; i++) {
+        const pr = enemyProjPool[i];
+        if (!pr.active) {
+          pr.active = true; pr.x = x; pr.y = 1.15; pr.z = z; pr.vx = vx; pr.vz = vz; pr.life = 2.6; pr.damage = damage;
+          return;
+        }
+      }
+    }
+
+    function spawnEnemy() {
+      for (let i = 0; i < enemyPool.length; i++) {
+        const e = enemyPool[i];
+        if (!e.active) {
+          const ang = Math.random() * Math.PI * 2, dist = CONFIG.difficulty.arenaRadius - 2.5;
+          e.active = true; e.x = Math.cos(ang) * dist; e.z = Math.sin(ang) * dist;
+          e.maxHp = 48 + state.actIdx * 16; e.hp = e.maxHp; e.speed = 3.5 + state.actIdx * 0.22;
+          e.ranged = Math.random() < 0.35; e.state = 'chase'; e.stateTimer = 0; e.flashTimer = 0;
+          e.group.visible = true; e.group.position.set(e.x, 0, e.z);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function spawnBoss() {
+      const w = WORLDS[state.actIdx];
+      state.phase = 'boss'; OST.bossActive = true;
+      bossState.active = true; bossState.x = 0; bossState.z = -15;
+      bossState.maxHp = w.bossHp; bossState.hp = w.bossHp; bossState.speed = 3.8 + state.actIdx * 0.18;
+      bossState.state = 'chase'; bossState.stateTimer = 0; bossState.stunTimer = 0; bossState.flashTimer = 0;
+      bossBodyMat.color.setHex(w.bossColor); bossCoreMat.emissive.setHex(w.bossColor);
+      bossGroup.position.set(0, 0, -15); bossGroup.visible = true;
+      document.getElementById('boss-name').textContent = w.boss;
+      document.getElementById('boss-bar-box').classList.remove('hidden');
+      showDialogue(w.boss, `«¡El fragmento de Shikon de ${w.name} me pertenece!»`, 3.8);
+    }
+
+    function damageEnemy(e, dmg, kx, kz) {
+      e.hp -= dmg; e.flashTimer = 0.1; e.x += kx; e.z += kz;
+      OST.sfxHit(false);
+      spawnParticles(e.x, 1.1, e.z, 0x5cc8ff, 7, 5.5);
+      if (e.hp <= 0) {
+        e.active = false; e.group.visible = false; state.hordeKills++;
+        gainBond(Math.hypot(e.x - state.kagome.x, e.z - state.kagome.z) < 7 ? 7 : 4);
+        spawnParticles(e.x, 1.0, e.z, 0xff4d6d, 14, 7.5);
+      }
+    }
+
+    function damageBoss(dmg, kx, kz) {
+      if (!bossState.active) return;
+      bossState.hp = Math.max(0, bossState.hp - dmg); bossState.flashTimer = 0.1;
+      bossState.x += kx * 0.4; bossState.z += kz * 0.4;
+      OST.sfxHit(true); gainBond(2.2);
+      spawnParticles(bossState.x, 1.8, bossState.z, WORLDS[state.actIdx].bossColor, 10, 6.5);
+
+      if (bossState.hp <= 0) {
+        bossState.active = false; bossGroup.visible = false; OST.bossActive = false; OST.purified = true; OST.sfxPurify();
+        document.getElementById('boss-bar-box').classList.add('hidden');
+        state.phase = 'purified'; state.shikonDrop.active = true;
+        state.shikonDrop.x = bossState.x; state.shikonDrop.z = bossState.z;
+        shikonDropMesh.position.set(bossState.x, 1.0, bossState.z); shikonDropMesh.visible = true;
+        for (const e of enemyPool) { e.active = false; e.group.visible = false; }
+        for (const pr of enemyProjPool) pr.active = false;
+        showDialogue('Kagome', `«¡${WORLDS[state.actIdx].boss} cayó! Recoge el Fragmento para viajar al siguiente mundo.»`, 4.4);
+      }
+    }
+
+    function collectShikonShard() {
+      state.shards++; state.shikonDrop.active = false; shikonDropMesh.visible = false;
+      state.player.hp = state.player.maxHp; gainBond(12);
+      if (state.actIdx >= WORLDS.length - 1) {
+        state.mode = 'victory';
+        document.getElementById('modal-title').textContent = 'AMANECER ETERNO (10/10)';
+        document.getElementById('modal-body').textContent =
+          `¡Derrotaste a Naraku y purificaste los 10 mundos! Vínculo Romántico: ${Math.round(state.bond)}% ♥`;
+        document.getElementById('btn-modal-action').textContent = 'JUGAR DE NUEVO';
+        document.getElementById('modal-overlay').classList.remove('hidden');
+        return;
+      }
+      state.gearLevel = Math.min(10, state.shards + 1);
+      applyGearVisuals();
+      startWorld(state.actIdx + 1);
+    }
+
+    function triggerAttack(overrideYaw) {
+      const p = state.player;
+      if (state.mode !== 'playing' || p.attackCd > 0) return;
+      if (overrideYaw !== null) { p.yaw = overrideYaw; p.targetYaw = overrideYaw; }
+      const g = GEAR_LEVELS[state.gearLevel - 1];
+      p.comboStep = (p.comboStep % 3) + 1; p.comboReset = 0.95;
+      p.attackCd = p.comboStep === 3 ? 0.34 : 0.21; p.slashAnim = 0.2;
+      p.slashDir = p.comboStep % 2 === 0 ? -1 : 1;
+      OST.sfxSlash(g.lv);
+
+      const fwdX = Math.sin(p.yaw), fwdZ = Math.cos(p.yaw);
+      p.x += fwdX * 0.55; p.z += fwdZ * 0.55;
+      const reach = p.comboStep === 3 ? 4.6 : 3.6, dmg = Math.round((p.comboStep === 3 ? 44 : 28) * g.dmg);
+      let hit = false;
+
+      for (const e of enemyPool) {
+        if (!e.active) continue;
+        const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz);
+        if (d <= reach && (d < 0.05 || (dx * fwdX + dz * fwdZ) / d > 0.1)) { damageEnemy(e, dmg, fwdX * 0.85, fwdZ * 0.85); hit = true; }
+      }
+      if (bossState.active && Math.hypot(bossState.x - p.x, bossState.z - p.z) <= reach + 1.2) {
+        damageBoss(dmg, fwdX * 0.5, fwdZ * 0.5); hit = true;
+      }
+      if (p.comboStep === 3 || g.lv >= 3) spawnPlayerBolt(p.x, p.z, p.yaw, Math.round(dmg * 0.65));
+      if (hit) { state.hitStop = CONFIG.difficulty.hitStopSeconds; state.camShake = Math.max(state.camShake, 0.28); haptic(20); }
+    }
+
+    function triggerDash() {
+      const p = state.player;
+      if (state.mode !== 'playing' || p.dashCd > 0 || p.stamina < CONFIG.difficulty.dashStaminaCost) return;
+      p.stamina -= CONFIG.difficulty.dashStaminaCost; p.dashCd = CONFIG.difficulty.dashCooldown;
+      p.dashTimer = CONFIG.difficulty.dashDuration; p.invulnTimer = CONFIG.difficulty.dashDuration + 0.12;
+      const mv = getDesiredMove(), ang = mv.len > 0.1 ? Math.atan2(mv.x, mv.z) : p.yaw;
+      p.yaw = ang; p.targetYaw = ang; p.dashVx = Math.sin(ang) * CONFIG.difficulty.dashSpeed; p.dashVz = Math.cos(ang) * CONFIG.difficulty.dashSpeed;
+      spawnParticles(p.x, 0.7, p.z, 0x38d9a9, 14, 6.0);
+    }
+
+    function triggerSpecial() {
+      const p = state.player;
+      if (state.mode !== 'playing' || p.specialCd > 0 || p.stamina < CONFIG.difficulty.specialStaminaCost) return;
+      p.stamina -= CONFIG.difficulty.specialStaminaCost; p.specialCd = CONFIG.difficulty.specialCooldown;
+      state.camShake = 0.45; burstLight.color.setHex(0xff5288); burstLight.position.set(p.x, 2.0, p.z); state.burstLightLife = 0.42;
+      const bondMult = 1 + (state.bond / 100) * 1.5, dmg = Math.round(78 * GEAR_LEVELS[state.gearLevel - 1].dmg * bondMult);
+      OST.sfxSlash(10); showDialogue('Inuyasha & Kagome', '«¡Luna Carmesí / Viento Cortante!»', 2.4);
+      for (let k = 0; k < 8; k++) spawnPlayerBolt(p.x, p.z, p.yaw + (k / 8) * Math.PI * 2, Math.round(dmg * 0.55));
+      for (const e of enemyPool) if (e.active && Math.hypot(e.x - p.x, e.z - p.z) < 7.5) damageEnemy(e, dmg, 0, 0);
+      if (bossState.active && Math.hypot(bossState.x - p.x, bossState.z - p.z) < 8.5) damageBoss(dmg, 0, 0);
+      spawnParticles(p.x, 1.2, p.z, 0xff5288, 28, 10.0);
+    }
+
+    function summonAlly(num) {
+      if (state.mode !== 'playing') return;
+      const p = state.player, al = state.allies, dmgScale = GEAR_LEVELS[state.gearLevel - 1].dmg;
+      if (num === 1 && al.cd1 <= 0) {
+        al.cd1 = al.max1; al.kazaanaTimer = 2.4; al.kazaanaX = p.x + Math.sin(p.yaw) * 3.8; al.kazaanaZ = p.z + Math.cos(p.yaw) * 3.8;
+        showDialogue('Miroku', '«¡Agujero Negro (Kazaana)!»', 2.4);
+      } else if (num === 2 && al.cd2 <= 0) {
+        al.cd2 = al.max2; al.hiraTimer = 1.6; al.hiraOriginX = p.x; al.hiraOriginZ = p.z; al.hiraYaw = p.yaw;
+        showDialogue('Sango', '«¡Hiraikotsu!»', 2.2);
+      } else if (num === 3 && al.cd3 <= 0) {
+        al.cd3 = al.max3;
+        const tx = bossState.active ? bossState.x : p.x + Math.sin(p.yaw) * 4.5, tz = bossState.active ? bossState.z : p.z + Math.cos(p.yaw) * 4.5;
+        const dmg = Math.round(135 * dmgScale);
+        burstLight.color.setHex(0x5eff9c); burstLight.position.set(tx, 2.2, tz); state.burstLightLife = 0.4;
+        for (const e of enemyPool) if (e.active && Math.hypot(e.x - tx, e.z - tz) < 7.5) damageEnemy(e, dmg, 0, 0);
+        if (bossState.active && Math.hypot(bossState.x - tx, bossState.z - tz) < 9.0) damageBoss(dmg, 0, 0);
+        spawnParticles(tx, 1.5, tz, 0x5eff9c, 28, 11); showDialogue('Sesshomaru', '«Desaparezcan de mi camino.»', 2.4);
+      }
+    }
+
+    function hurtPlayer(dmg) {
+      const p = state.player;
+      if (state.mode !== 'playing' || p.invulnTimer > 0 || state.phase === 'purified') return;
+      p.hp = Math.max(0, p.hp - dmg); p.invulnTimer = 0.6; p.lastHitTime = totalTime; state.camShake = 0.36;
+      OST.sfxHit(true); spawnParticles(p.x, 1.2, p.z, 0xff3b5c, 12, 6.0); haptic(36);
+      if (p.hp <= 0) {
+        state.mode = 'gameover';
+        document.getElementById('modal-title').textContent = 'CAÍDO EN LA NIEBLA';
+        document.getElementById('modal-body').textContent =
+          `Caíste en el Acto ${WORLDS[state.actIdx].roman} (${WORLDS[state.actIdx].name}) con ${state.shards}/10 Fragmentos de Shikon.`;
+        document.getElementById('btn-modal-action').textContent = 'REINTENTAR CRÓNICA';
+        document.getElementById('modal-overlay').classList.remove('hidden');
+      }
+    }
+
+    function togglePause() {
+      if (state.mode === 'playing') {
+        state.mode = 'paused';
+        document.getElementById('modal-title').textContent = 'CRÓNICA EN PAUSA';
+        document.getElementById('modal-body').textContent = `Acto ${WORLDS[state.actIdx].roman}: ${WORLDS[state.actIdx].name} · Fragmentos: ${state.shards}/10`;
+        document.getElementById('btn-modal-action').textContent = 'REANUDAR';
+        document.getElementById('modal-overlay').classList.remove('hidden');
+      } else if (state.mode === 'paused') {
+        state.mode = 'playing'; document.getElementById('modal-overlay').classList.add('hidden');
+      }
+    }
+
+    function restartCampaign() {
+      state.mode = 'playing'; state.shards = 0; state.gearLevel = 1; state.bond = 15; state.shownBondMilestone = 0;
+      state.player.x = 0; state.player.z = 6; state.player.hp = 120; state.player.stamina = 100;
+      state.kagome.x = -2.2; state.kagome.z = 7.5;
+      for (const e of enemyPool) { e.active = false; e.group.visible = false; }
+      for (const pr of enemyProjPool) pr.active = false;
+      for (const pr of playerProjPool) pr.active = false;
+      document.getElementById('modal-overlay').classList.add('hidden');
+      applyGearVisuals(); startWorld(0);
+    }
+
+    function getDesiredMove() {
+      let mx = joy.dx, mz = joy.dy;
+      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+      if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+      const len = Math.hypot(mx, mz);
+      if (len > 1) { mx /= len; mz /= len; }
+      return { x: mx, z: mz, len: Math.min(1, len) };
+    }
+
+    function clampEntity(ent, radius) {
+      const maxR = CONFIG.difficulty.arenaRadius - radius, d = Math.hypot(ent.x, ent.z);
+      if (d > maxR) { const s = maxR / d; ent.x *= s; ent.z *= s; }
+      for (let i = 0; i < pillarPositions.length; i++) {
+        const pl = pillarPositions[i], dx = ent.x - pl.x, dz = ent.z - pl.z, dist = Math.hypot(dx, dz), minD = pl.r + radius;
+        if (dist < minD && dist > 0.001) { const push = (minD - dist) / dist; ent.x += dx * push; ent.z += dz * push; }
+      }
+    }
+
+    function updateSlashRibbon() {
+      const p = state.player;
+      if (p.slashAnim <= 0) { slashMat.opacity = 0; slashRibbon.visible = false; return; }
+      slashRibbon.visible = true;
+      const prog = 1 - p.slashAnim / 0.2; slashMat.opacity = (1 - prog) * 0.92;
+      const span = 2.2, startA = p.yaw - p.slashDir * (span * 0.5), curEnd = startA + p.slashDir * span * Math.min(1, prog * 1.45);
+      const innerR = 1.15, outerR = p.comboStep === 3 ? 3.7 : 2.95, attr = slashGeo.attributes.position;
+      for (let i = 0; i <= SLASH_SEGMENTS; i++) {
+        const t = i / SLASH_SEGMENTS, a = startA + (curEnd - startA) * t, sx = Math.sin(a), sz = Math.cos(a), y = 1.08 + Math.sin(t * Math.PI) * 0.16;
+        attr.setXYZ(i * 2, p.x + sx * innerR, y, p.z + sz * innerR);
+        attr.setXYZ(i * 2 + 1, p.x + sx * outerR, y, p.z + sz * outerR);
+      }
+      attr.needsUpdate = true; slashGeo.computeVertexNormals();
+    }
+
+    /**
+     * =========================================================================
+     * BUCLE PRINCIPAL 60 FPS
+     * =========================================================================
+     */
+    const ui = {
+      status: document.getElementById('status-badge'),
+      hpVal: document.getElementById('hp-val'), hpBar: document.getElementById('hp-bar'),
+      stamVal: document.getElementById('stam-val'), stamBar: document.getElementById('stam-bar'),
+      bondVal: document.getElementById('bond-val'), bondBar: document.getElementById('bond-bar'),
+      shikon: document.getElementById('shikon-label'), obj: document.getElementById('objective-line'),
+      bossFill: document.getElementById('boss-fill'), bossTxt: document.getElementById('boss-hp-txt'),
+      perf: document.getElementById('perf-label'),
+      cdDash: document.getElementById('cd-dash'), cdSpec: document.getElementById('cd-special'),
+      cd1: document.getElementById('cd-1'), cd2: document.getElementById('cd-2'), cd3: document.getElementById('cd-3')
+    };
+
+    let lastTs = performance.now(), fpsAccum = 0, fpsFrames = 0, currentFps = 60, totalTime = 0;
+    applyGearVisuals(); startWorld(0);
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now; totalTime += dt;
+      fpsAccum += dt; fpsFrames++;
+      if (fpsAccum >= 0.45) { currentFps = Math.round(fpsFrames / fpsAccum); fpsAccum = 0; fpsFrames = 0; }
+
+      if (state.mode === 'paused') { composer.render(); return; }
+      if (state.hitStop > 0) { state.hitStop -= dt; composer.render(); return; }
+
+      const p = state.player, w = WORLDS[state.actIdx];
+
+      if (state.mode === 'playing') {
+        p.attackCd = Math.max(0, p.attackCd - dt); p.slashAnim = Math.max(0, p.slashAnim - dt);
+        p.dashCd = Math.max(0, p.dashCd - dt); p.specialCd = Math.max(0, p.specialCd - dt);
+        p.invulnTimer = Math.max(0, p.invulnTimer - dt); p.comboReset -= dt; if (p.comboReset <= 0) p.comboStep = 0;
+        p.stamina = Math.min(p.maxStamina, p.stamina + 20 * dt);
+        state.allies.cd1 = Math.max(0, state.allies.cd1 - dt);
+        state.allies.cd2 = Math.max(0, state.allies.cd2 - dt);
+        state.allies.cd3 = Math.max(0, state.allies.cd3 - dt);
+
+        // Movimiento + animación humana de piernas, brazos y cabello
+        let moving = false;
+        if (p.dashTimer > 0) {
+          p.dashTimer -= dt; p.x += p.dashVx * dt; p.z += p.dashVz * dt; moving = true;
+        } else {
+          const mv = getDesiredMove();
+          if (mv.len > 0.05) {
+            p.x += mv.x * CONFIG.difficulty.playerSpeed * dt;
+            p.z += mv.z * CONFIG.difficulty.playerSpeed * dt;
+            p.targetYaw = Math.atan2(mv.x, mv.z); moving = true;
+          }
+          let diff = p.targetYaw - p.yaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          p.yaw += diff * Math.min(1, dt * 14);
+        }
+
+        const stride = moving ? Math.sin(totalTime * 13) * 0.65 : 0;
+        inuLegL.rotation.x = stride; inuLegR.rotation.x = -stride;
+        inuArmL.rotation.x = -stride * 0.7;
+        hairGroup.rotation.x = moving ? -0.3 - Math.sin(totalTime * 13) * 0.08 : -0.06 + Math.sin(totalTime * 3.5) * 0.04;
+
+        clampEntity(p, 0.55);
+        playerGroup.position.set(p.x, moving ? Math.abs(Math.sin(totalTime * 13)) * 0.06 : 0, p.z);
+        playerGroup.rotation.y = p.yaw;
+        bladePivot.rotation.y = p.slashAnim > 0 ? ((1 - p.slashAnim / 0.2) - 0.5) * 2.5 * p.slashDir : bladePivot.rotation.y * 0.8;
+        updateSlashRibbon();
+
+        // Kagome caminando y disparando flechas
+        const k = state.kagome;
+        const targetKx = p.x - Math.sin(p.yaw) * 1.95 - Math.cos(p.yaw) * 1.25;
+        const targetKz = p.z - Math.cos(p.yaw) * 1.95 + Math.sin(p.yaw) * 1.25;
+        const kdx = targetKx - k.x, kdz = targetKz - k.z, kd = Math.hypot(kdx, kdz);
+        const kMoving = kd > 0.4;
+        if (kMoving) {
+          const kSp = Math.min(8.4, kd * 4.2);
+          k.x += (kdx / kd) * kSp * dt; k.z += (kdz / kd) * kSp * dt; k.yaw = Math.atan2(kdx, kdz);
+        }
+        const kStride = kMoving ? Math.sin(totalTime * 12) * 0.55 : 0;
+        kagLegL.rotation.x = kStride; kagLegR.rotation.x = -kStride;
+        clampEntity(k, 0.45);
+        kagomeGroup.position.set(k.x, 0, k.z); kagomeGroup.rotation.y = k.yaw;
+
+        k.shootCd -= dt;
+        if (k.shootCd <= 0) {
+          let aimTarget = null, bestD = 15.5;
+          for (const e of enemyPool) if (e.active) { const d = Math.hypot(e.x - k.x, e.z - k.z); if (d < bestD) { bestD = d; aimTarget = e; } }
+          if (!aimTarget && bossState.active && Math.hypot(bossState.x - k.x, bossState.z - k.z) < 18) aimTarget = bossState;
+          if (aimTarget) {
+            const ang = Math.atan2(aimTarget.x - k.x, aimTarget.z - k.z); kagomeGroup.rotation.y = ang;
+            spawnPlayerBolt(k.x, k.z, ang, Math.round(14 + state.gearLevel * 3));
+            k.shootCd = Math.max(0.55, 1.2 - state.gearLevel * 0.05);
+          }
+        }
+
+        if (kd < 4.5 && totalTime - p.lastHitTime > 2.2 && p.hp < p.maxHp) {
+          k.healTimer += dt;
+          if (k.healTimer >= 0.7) { k.healTimer = 0; p.hp = Math.min(p.maxHp, p.hp + 5); spawnParticles(p.x, 1.3, p.z, 0x42e88a, 4, 2.5); }
+        }
+
+        // Shippo flotando y señalando fragmentos
+        const shTx = state.shikonDrop.active ? (p.x + state.shikonDrop.x) * 0.5 : p.x + Math.cos(p.yaw) * 1.3;
+        const shTz = state.shikonDrop.active ? (p.z + state.shikonDrop.z) * 0.5 : p.z - Math.sin(p.yaw) * 1.3;
+        state.shippo.x += (shTx - state.shippo.x) * Math.min(1, dt * 4.5);
+        state.shippo.z += (shTz - state.shippo.z) * Math.min(1, dt * 4.5);
+        state.shippo.y = 2.1 + Math.sin(totalTime * 4) * 0.24;
+        shippoGroup.position.set(state.shippo.x, state.shippo.y, state.shippo.z);
+        shippoGroup.rotation.y = totalTime * 2.2;
+        shippoLight.position.set(state.shippo.x, state.shippo.y + 0.3, state.shippo.z);
+
+        dirLight.position.set(p.x + 14, 24, p.z + 12); dirLight.target.position.set(p.x, 0, p.z); dirLight.target.updateMatrixWorld();
+        if (state.burstLightLife > 0) { state.burstLightLife -= dt; burstLight.intensity = (state.burstLightLife / 0.4) * 15; }
+        else burstLight.intensity = 0;
+
+        let activeEnemies = 0;
+        for (const e of enemyPool) if (e.active) activeEnemies++;
+        if (state.phase === 'horde') {
+          if (state.hordeKills >= state.hordeTarget && activeEnemies === 0) spawnBoss();
+          else if (state.spawnedInAct < state.hordeTarget && activeEnemies < CONFIG.difficulty.maxActiveEnemies) {
+            state.spawnTimer -= dt;
+            if (state.spawnTimer <= 0 && spawnEnemy()) { state.spawnedInAct++; state.spawnTimer = 0.85; }
+          }
+        }
+
+        // IA Enemigos + Jefe
+        for (let i = 0; i < enemyPool.length; i++) {
+          const e = enemyPool[i]; if (!e.active) continue;
+          if (e.flashTimer > 0) { e.flashTimer -= dt; e.coreMat.emissive.setHex(0xffffff); e.coreMat.emissiveIntensity = 4.0; }
+          else { e.coreMat.emissive.setHex(e.state === 'telegraph' ? 0xffcc33 : 0xff284d); e.coreMat.emissiveIntensity = e.state === 'telegraph' ? 3.8 : 1.6; }
+
+          const toPx = p.x - e.x, toPz = p.z - e.z, distP = Math.hypot(toPx, toPz);
+          const dirX = distP > 0.01 ? toPx / distP : 0, dirZ = distP > 0.01 ? toPz / distP : 1;
+          let sepX = 0, sepZ = 0;
+          for (let j = 0; j < enemyPool.length; j++) {
+            if (i === j || !enemyPool[j].active) continue;
+            const sx = e.x - enemyPool[j].x, sz = e.z - enemyPool[j].z, sd = Math.hypot(sx, sz);
+            if (sd < 1.8 && sd > 0.01) { sepX += (sx / sd) * (1.8 - sd); sepZ += (sz / sd) * (1.8 - sd); }
+          }
+          if (e.state === 'chase') {
+            if (distP > (e.ranged ? 8.0 : 1.55)) { e.x += (dirX * e.speed + sepX * 2.4) * dt; e.z += (dirZ * e.speed + sepZ * 2.4) * dt; }
+            else { e.state = 'telegraph'; e.stateTimer = 0.55; }
+          } else if (e.state === 'telegraph') {
+            e.stateTimer -= dt;
+            if (e.stateTimer <= 0) {
+              if (e.ranged) spawnEnemyProjectile(e.x, e.z, dirX * 10, dirZ * 10, 10 + state.actIdx * 2);
+              else if (distP < 2.3) hurtPlayer(11 + state.actIdx * 2);
+              e.state = 'recover'; e.stateTimer = 0.7;
+            }
+          } else { e.stateTimer -= dt; if (e.stateTimer <= 0) e.state = 'chase'; }
+          clampEntity(e, 0.5); e.group.position.set(e.x, 0, e.z); e.group.rotation.y = Math.atan2(dirX, dirZ);
+        }
+
+        if (bossState.active) {
+          bossState.flashTimer = Math.max(0, bossState.flashTimer - dt);
+          bossCrown.rotation.y += dt * 3.5; bossAuraRing.rotation.z += dt * 2.5;
+          if (bossState.stunTimer > 0) bossState.stunTimer -= dt;
+          else {
+            const dx = p.x - bossState.x, dz = p.z - bossState.z, dist = Math.hypot(dx, dz);
+            const dirX = dist > 0.01 ? dx / dist : 0, dirZ = dist > 0.01 ? dz / dist : 1;
+            if (bossState.state === 'chase') {
+              if (dist > 3.2) { bossState.x += dirX * bossState.speed * dt; bossState.z += dirZ * bossState.speed * dt; }
+              else { bossState.state = 'telegraph'; bossState.stateTimer = 0.65; }
+            } else if (bossState.state === 'telegraph') {
+              bossState.stateTimer -= dt;
+              if (bossState.stateTimer <= 0) {
+                for (let k = -1; k <= 1; k++) {
+                  const ang = Math.atan2(dirX, dirZ) + k * 0.25;
+                  spawnEnemyProjectile(bossState.x, bossState.z, Math.sin(ang) * 11, Math.cos(ang) * 11, 16 + state.actIdx * 2);
+                }
+                if (dist < 3.6) hurtPlayer(18 + state.actIdx * 2);
+                bossState.state = 'recover'; bossState.stateTimer = 1.25;
+              }
+            } else { bossState.stateTimer -= dt; if (bossState.stateTimer <= 0) bossState.state = 'chase'; }
+            clampEntity(bossState, 1.3);
+            bossGroup.position.set(bossState.x, Math.sin(totalTime * 3) * 0.16, bossState.z);
+            bossGroup.rotation.y = Math.atan2(dirX, dirZ);
+          }
+          const bPct = Math.round((bossState.hp / bossState.maxHp) * 100);
+          ui.bossFill.style.width = `${bPct}%`; ui.bossTxt.textContent = `${bPct}%`;
+        }
+
+        const al = state.allies;
+        if (al.kazaanaTimer > 0) {
+          al.kazaanaTimer -= dt; kazaanaMesh.visible = true; kazaanaMesh.position.set(al.kazaanaX, 1.2, al.kazaanaZ); kazaanaMesh.rotation.z += dt * 10;
+          for (const e of enemyPool) {
+            if (!e.active) continue;
+            const dx = al.kazaanaX - e.x, dz = al.kazaanaZ - e.z, d = Math.hypot(dx, dz);
+            if (d < 12 && d > 0.2) { e.x += (dx / d) * 9.5 * dt; e.z += (dz / d) * 9.5 * dt; }
+            if (d < 1.8) damageEnemy(e, 140 * dt, 0, 0);
+          }
+        } else kazaanaMesh.visible = false;
+
+        if (al.hiraTimer > 0) {
+          al.hiraTimer -= dt;
+          const prog = 1 - al.hiraTimer / 1.6, distOut = Math.sin(prog * Math.PI) * 13;
+          const hx = al.hiraOriginX + Math.sin(al.hiraYaw) * distOut, hz = al.hiraOriginZ + Math.cos(al.hiraYaw) * distOut;
+          hiraikotsuMesh.visible = true; hiraikotsuMesh.position.set(hx, 1.2, hz); hiraikotsuMesh.rotation.y += dt * 18;
+          for (const e of enemyPool) if (e.active && Math.hypot(e.x - hx, e.z - hz) < 2.2) damageEnemy(e, 95 * dt, 0, 0);
+          if (bossState.active && Math.hypot(bossState.x - hx, bossState.z - hz) < 2.8) { bossState.stunTimer = 1.4; damageBoss(75 * dt, 0, 0); }
+        } else hiraikotsuMesh.visible = false;
+
+        if (state.shikonDrop.active) {
+          shikonDropMesh.rotation.y += dt * 3; shikonDropMesh.position.y = 1.1 + Math.sin(totalTime * 4) * 0.25;
+          if (Math.hypot(p.x - state.shikonDrop.x, p.z - state.shikonDrop.z) < 1.8) collectShikonShard();
+        }
+      }
+
+      // Clima Reactivo por Mundo
+      const targetPurify = state.phase === 'purified' ? 1 : 0;
+      state.purifyBlend += (targetPurify - state.purifyBlend) * Math.min(1, dt * 1.6);
+      _colA.setHex(w.stormSky).lerp(_colB.setHex(w.dawnSky), state.purifyBlend); scene.background.copy(_colA);
+      _colA.setHex(w.stormFog).lerp(_colB.setHex(w.dawnSky), state.purifyBlend); scene.fog.color.copy(_colA);
+      scene.fog.density = CONFIG.lighting.fogDensity * (1 - state.purifyBlend * 0.55);
+
+      const showPetals = state.purifyBlend > 0.12 || state.actIdx === 6 || state.actIdx === 7;
+      for (let i = 0; i < PETAL_COUNT; i++) {
+        if (!showPetals) { petalInst.setMatrixAt(i, _zeroMatrix); continue; }
+        const pt = petalData[i]; pt.y -= pt.speed * dt; pt.x += Math.sin(totalTime * 2 + i) * 0.6 * dt;
+        if (pt.y < 0.1) pt.y = 14;
+        _v1.set(pt.x, pt.y, pt.z); _euler.set(totalTime + i, totalTime * 2, i); _quat.setFromEuler(_euler);
+        const pScale = state.purifyBlend > 0.12 ? state.purifyBlend : 0.75;
+        _scaleVec.set(pScale, pScale, pScale); _mat4.compose(_v1, _quat, _scaleVec);
+        petalInst.setMatrixAt(i, _mat4);
+      }
+      petalInst.instanceMatrix.needsUpdate = true;
+      petalMat.color.setHex(state.actIdx === 7 && state.purifyBlend < 0.3 ? 0xd9f7ff : 0xffb3d1);
+
+      // Proyectiles & Partículas
+      for (let i = 0; i < MAX_PLAYER_PROJ; i++) {
+        const pr = playerProjPool[i];
+        if (!pr.active) { pProjInst.setMatrixAt(i, _zeroMatrix); continue; }
+        pr.x += pr.vx * dt; pr.z += pr.vz * dt; pr.life -= dt;
+        let hit = pr.life <= 0;
+        for (const e of enemyPool) if (e.active && Math.hypot(e.x - pr.x, e.z - pr.z) < 0.95) { damageEnemy(e, pr.damage, pr.vx * 0.03, pr.vz * 0.03); hit = true; break; }
+        if (!hit && bossState.active && Math.hypot(bossState.x - pr.x, bossState.z - pr.z) < 1.8) { damageBoss(pr.damage, pr.vx * 0.02, pr.vz * 0.02); hit = true; }
+        if (hit) { pr.active = false; pProjInst.setMatrixAt(i, _zeroMatrix); }
+        else { _v1.set(pr.x, pr.y, pr.z); _euler.set(0, pr.yaw, 0); _quat.setFromEuler(_euler); _scaleVec.set(1, 1, 1); _mat4.compose(_v1, _quat, _scaleVec); pProjInst.setMatrixAt(i, _mat4); }
+      }
+      pProjInst.instanceMatrix.needsUpdate = true;
+
+      for (let i = 0; i < MAX_ENEMY_PROJ; i++) {
+        const pr = enemyProjPool[i];
+        if (!pr.active) { eProjInst.setMatrixAt(i, _zeroMatrix); continue; }
+        pr.x += pr.vx * dt; pr.z += pr.vz * dt; pr.life -= dt;
+        if (state.mode === 'playing' && Math.hypot(p.x - pr.x, p.z - pr.z) < 0.72) { hurtPlayer(pr.damage); pr.active = false; }
+        if (!pr.active || pr.life <= 0) { pr.active = false; eProjInst.setMatrixAt(i, _zeroMatrix); }
+        else { _v1.set(pr.x, pr.y, pr.z); _euler.set(totalTime * 6, totalTime * 4, 0); _quat.setFromEuler(_euler); _scaleVec.set(1, 1, 1); _mat4.compose(_v1, _quat, _scaleVec); eProjInst.setMatrixAt(i, _mat4); }
+      }
+      eProjInst.instanceMatrix.needsUpdate = true;
+
+      for (let i = 0; i < MAX_PARTICLES; i++) {
+        const pt = particlePool[i];
+        if (!pt.active) { partInst.setMatrixAt(i, _zeroMatrix); continue; }
+        pt.life -= dt;
+        if (pt.life <= 0) { pt.active = false; partInst.setMatrixAt(i, _zeroMatrix); continue; }
+        pt.vy -= 12 * dt; pt.x += pt.vx * dt; pt.y = Math.max(0.08, pt.y + pt.vy * dt); pt.z += pt.vz * dt;
+        const s = Math.max(0.05, pt.life / pt.maxLife);
+        _v1.set(pt.x, pt.y, pt.z); _quat.identity(); _scaleVec.set(s, s, s);
+        _mat4.compose(_v1, _quat, _scaleVec); partInst.setMatrixAt(i, _mat4); partInst.setColorAt(i, tmpColor.setHex(pt.color));
+      }
+      partInst.instanceMatrix.needsUpdate = true; if (partInst.instanceColor) partInst.instanceColor.needsUpdate = true;
+
+      // Cámara Tercera Persona
+      const targetFov = p.dashTimer > 0 ? 58 : 50;
+      if (Math.abs(camera.fov - targetFov) > 0.05) { camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 12); camera.updateProjectionMatrix(); }
+      state.camShake = Math.max(0, state.camShake - dt * 1.4);
+      const sx = state.camShake > 0 ? (Math.random() - 0.5) * state.camShake : 0, sy = state.camShake > 0 ? (Math.random() - 0.5) * state.camShake : 0;
+      _camTarget.set(p.x, 1.35, p.z); _camDesired.set(p.x + sx, 13.0 + sy, p.z + 13.6);
+      camera.position.lerp(_camDesired, Math.min(1, dt * 6.5)); camera.lookAt(_camTarget);
+
+      // Niebla Volumétrica
+      for (let i = 0; i < MIST_COUNT; i++) {
+        const m = mistData[i]; m.x += m.vx * dt; m.z += m.vz * dt;
+        if (Math.hypot(m.x, m.z) > CONFIG.difficulty.arenaRadius + 4) { m.x *= -0.85; m.z *= -0.85; }
+        _v1.set(m.x, m.y, m.z); _quat.copy(camera.quaternion); _scaleVec.set(m.scale, m.scale, 1);
+        _mat4.compose(_v1, _quat, _scaleVec); mistInst.setMatrixAt(i, _mat4);
+        const litS = Math.max(0, 1 - Math.hypot(m.x - shippoLight.position.x, m.z - shippoLight.position.z) / 13);
+        const litB = state.burstLightLife > 0 ? Math.max(0, 1 - Math.hypot(m.x - burstLight.position.x, m.z - burstLight.position.z) / 14) : 0;
+        tmpColor.setRGB(0.18 + litS * 0.25 + litB * 0.65, 0.24 + litS * 0.5 + litB * 0.35, 0.4 + litS * 0.78 + litB * 0.25);
+        mistInst.setColorAt(i, tmpColor);
+      }
+      mistInst.instanceMatrix.needsUpdate = true; if (mistInst.instanceColor) mistInst.instanceColor.needsUpdate = true;
+
+      renderer.info.reset();
+      composer.render();
+      const drawCalls = renderer.info.render.calls;
+
+      const hpRatio = p.hp / p.maxHp;
+      ui.status.className = `status-badge ${hpRatio > 0.6 ? 'fine' : hpRatio > 0.3 ? 'caution' : 'danger'}`;
+      ui.status.textContent = hpRatio > 0.6 ? 'ÓPTIMO' : hpRatio > 0.3 ? 'PRECAUCIÓN' : 'PELIGRO';
+      ui.hpBar.style.width = `${hpRatio * 100}%`; ui.hpVal.textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
+      ui.stamBar.style.width = `${(p.stamina / p.maxStamina) * 100}%`; ui.stamVal.textContent = `${Math.round(p.stamina)}%`;
+      ui.bondBar.style.width = `${state.bond}%`; ui.bondVal.textContent = `${Math.round(state.bond)}%`;
+      ui.shikon.textContent = `◈ ${state.shards}/10`;
+      ui.perf.textContent = `${currentFps} FPS · ${drawCalls} DC`;
+
+      if (state.phase === 'horde') ui.obj.textContent = `Objetivo: Purifica la horda Yokai (${Math.min(state.hordeKills, state.hordeTarget)}/${state.hordeTarget})`;
+      else if (state.phase === 'boss') ui.obj.textContent = `Objetivo: Derrota a ${w.boss}`;
+      else ui.obj.textContent = `Objetivo: Recoge el Fragmento de Shikon (${state.shards + 1}/10)`;
+
+      ui.cdDash.style.setProperty('--cd-deg', `${(p.dashCd / CONFIG.difficulty.dashCooldown) * 360}deg`);
+      ui.cdSpec.style.setProperty('--cd-deg', `${(p.specialCd / CONFIG.difficulty.specialCooldown) * 360}deg`);
+      ui.cd1.style.setProperty('--cd-deg', `${(state.allies.cd1 / state.allies.max1) * 360}deg`);
+      ui.cd2.style.setProperty('--cd-deg', `${(state.allies.cd2 / state.allies.max2) * 360}deg`);
+      ui.cd3.style.setProperty('--cd-deg', `${(state.allies.cd3 / state.allies.max3) * 360}deg`);
+    }
+
+    window.addEventListener('beforeunload', () => {
+      for (const g of createdGeometries) g.dispose();
+      for (const m of createdMaterials) m.dispose();
+      for (const t of createdTextures) t.dispose();
+      envRT.dispose(); composer.dispose(); renderer.dispose();
+    });
+
+    requestAnimationFrame(animate);
+  </script>
 </body>
 </html>
